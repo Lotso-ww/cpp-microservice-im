@@ -14,6 +14,7 @@
 #include <odb/forward.hxx>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "channel.hpp"    // 信道管理模块封装
 #include "dms.hpp"        // 短信平台模块封装
@@ -68,10 +69,11 @@ public:
         // 2. 从数据库获取消息, 我们之前消息消费回调的时候最后都是进了数据库
         auto msg_lists = _mysql_message->range(csid, stime, etime);
         // 3. 统计所有文件类型的消息ID, 从文件子服务进行批量下载
-        std::vector<std::string> file_id_lists;
+        std::unordered_set<std::string> file_id_lists;
         for(auto &msg : msg_lists) {
             if(msg.file_id().empty()) continue; // 不是文件的直接跳过
-            file_id_lists.push_back(msg.file_id());
+            LOG_DEBUG("需要下载的文件ID: {}", msg.file_id());
+            file_id_lists.insert(msg.file_id());
         }
         std::unordered_map<std::string, std::string> file_data_lists;
         auto ret = _GetFile(rid, file_id_lists, file_data_lists);
@@ -80,9 +82,9 @@ public:
             return err_response(rid, "批量文件数据下载失败!");
         }
         // 4. 统计所有用户ID, 从用户子服务批量获取用户信息
-        std::vector<std::string> user_id_lists;
+        std::unordered_set<std::string> user_id_lists;
         for(auto &msg : msg_lists) {
-            user_id_lists.push_back(msg.user_id());
+            user_id_lists.insert(msg.user_id());
         }
         std::unordered_map<std::string, UserInfo> user_data_lists;
         ret = _GetUser(rid, user_id_lists, user_data_lists);
@@ -148,10 +150,11 @@ public:
         // 2. 从数据库，获取最新的消息元信息
         auto msg_lists = _mysql_message->recent(csid, msg_count);
         // 3. 组织消息中所有文件消息的文件ID，并从文件子服务进行文件下载
-        std::vector<std::string> file_id_lists;
+        std::unordered_set<std::string> file_id_lists;
         for(auto &msg : msg_lists) {
             if(msg.file_id().empty()) continue; // 不是文件的直接跳过
-            file_id_lists.push_back(msg.file_id());
+            LOG_DEBUG("需要下载的文件ID: {}", msg.file_id());
+            file_id_lists.insert(msg.file_id());
         }
         std::unordered_map<std::string, std::string> file_data_lists;
         auto ret = _GetFile(rid, file_id_lists, file_data_lists);
@@ -160,9 +163,9 @@ public:
             return err_response(rid, "批量文件数据下载失败!");
         }
         // 4. 组织消息中所有消息的用户ID，并从用户子服务进行用户信息获取
-        std::vector<std::string> user_id_lists;
+        std::unordered_set<std::string> user_id_lists;
         for(auto &msg : msg_lists) {
-            user_id_lists.push_back(msg.user_id());
+            user_id_lists.insert(msg.user_id());
         }
         std::unordered_map<std::string, UserInfo> user_data_lists;
         ret = _GetUser(rid, user_id_lists, user_data_lists);
@@ -228,9 +231,9 @@ public:
         // 2. 从 ES 搜索引擎中进行关键字消息搜索，得到消息列表
         auto msg_lists = _es_user->search(skey, csid);
         // 3. 组织所有消息的用户ID，从用户子服务获取用户信息
-        std::vector<std::string> user_id_lists;
+        std::unordered_set<std::string> user_id_lists;
         for(auto &msg : msg_lists) {
-            user_id_lists.push_back(msg.user_id());
+            user_id_lists.insert(msg.user_id());
         }
         std::unordered_map<std::string, UserInfo> user_data_lists;
         auto ret = _GetUser(rid, user_id_lists, user_data_lists);
@@ -335,7 +338,7 @@ public:
         }
     }
 private:
-    bool _GetUser(const std::string &rid, const std::vector<std::string> &user_id_lists, std::unordered_map<std::string, UserInfo> &user_data_list)
+    bool _GetUser(const std::string &rid, const std::unordered_set<std::string> &user_id_lists, std::unordered_map<std::string, UserInfo> &user_data_list)
     {
         // 实现用户的获取
         auto channel = _mm_channels->choose(_user_service_name);
@@ -363,7 +366,7 @@ private:
         }
         return true;
     }
-    bool _GetFile(const std::string &rid, const std::vector<std::string> &file_id_lists, std::unordered_map<std::string, std::string> &file_data_lists)
+    bool _GetFile(const std::string &rid, const std::unordered_set<std::string> &file_id_lists, std::unordered_map<std::string, std::string> &file_data_lists)
     {
         // 实现文件的获取
         auto channel = _mm_channels->choose(_file_service_name);
