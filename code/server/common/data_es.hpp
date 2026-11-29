@@ -133,10 +133,10 @@ namespace lotso_im
                 .insert(message_id);
             if(ret == false)
             {
-                LOG_ERROR("用户数据插入/更新失败!");
+                LOG_ERROR("消息数据插入/更新失败!");
                 return false;
             }
-            LOG_INFO("用户数据插入/更新成功!");
+            LOG_INFO("消息数据插入/更新成功!");
             return true;
         }
         bool remove(const std::string &mid) {

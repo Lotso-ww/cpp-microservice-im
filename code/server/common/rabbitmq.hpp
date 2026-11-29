@@ -75,14 +75,15 @@ public:
                 LOG_ERROR("{} - {} 绑定失败: ", exchange, queue);
                 exit(0);
             })
-            .onSuccess([exchange, queue]()
+            .onSuccess([exchange, queue, routing_key]()
             {
-                 LOG_INFO("{} - {} 绑定成功！", exchange, queue);
+                 LOG_INFO("{} - {} - {} 绑定成功！", exchange, queue, routing_key);
             });
     }
 
     bool publish(const std::string &exchange, const std::string &msg, const std::string &routing_key = std::string())
     {
+        LOG_DEBUG("向交换机 {}-{} 发布消息", exchange, routing_key);
         const std::string &key = routing_key.empty() ? _routing_key : routing_key;
         bool ret = _channel->publish(exchange, key, msg);
         if(ret == false)
@@ -96,6 +97,7 @@ public:
     // 这里要么直接使用拷贝, 要么就给这个回调也设置 const
     void consume(const std::string &queue, const MessageCallback &cb)
     {
+        LOG_DEBUG("开始订阅 {} 队列的消息", queue);
         _channel->consume(queue, "consume-tag")
             .onReceived([this, cb](const AMQP::Message &message, uint64_t deliveryTag, bool redelivered){
                 cb(message.body(), message.bodySize());

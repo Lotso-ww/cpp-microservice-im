@@ -43,7 +43,10 @@ public:
                     , _mm_channels(mm_channels)
                     , _file_service_name(file_service_name)
                     ,_user_service_name(user_service_name)
-    {}
+    {
+        // 我们在构造的时候就创建索引
+        _es_user->createIndex();
+    }
    ~MessageServiceImpl(){}
     virtual void GetHistoryMsg(::google::protobuf::RpcController* controller,
                        const ::lotso_im::GetHistoryMsgReq* request,
@@ -97,7 +100,7 @@ public:
             message_info->set_timestamp(boost::posix_time::to_time_t(msg.create_time()));
             message_info->mutable_sender()->CopyFrom(user_data_lists[msg.user_id()]);
             auto message_content = message_info->mutable_message();
-            switch (message_content->message_type()) {
+            switch (msg.message_type()) {
                 case MessageType::STRING:
                     message_content->set_message_type(MessageType::STRING);
                     message_content->mutable_string_message()->set_content(msg.content()); // 这个是数据库直接有内容, 其他几种是没有的
@@ -177,7 +180,7 @@ public:
             message_info->set_timestamp(boost::posix_time::to_time_t(msg.create_time()));
             message_info->mutable_sender()->CopyFrom(user_data_lists[msg.user_id()]);
             auto message_content = message_info->mutable_message();
-            switch (message_content->message_type()) {
+            switch (msg.message_type()) {
                 case MessageType::STRING:
                     message_content->set_message_type(MessageType::STRING);
                     message_content->mutable_string_message()->set_content(msg.content()); // 这个是数据库直接有内容, 其他几种是没有的
@@ -236,7 +239,7 @@ public:
             return err_response(rid, "批量用户数据获取失败!");
         }
         // 4. 组织响应
-                response->set_request_id(rid);
+        response->set_request_id(rid);
         response->set_success(true);
         for(auto &msg : msg_lists) {
             auto message_info = response->add_msg_list();
@@ -254,6 +257,7 @@ public:
     // MQ 消息消费回调, 由 MessageServerBuilder 在订阅队列时绑定, 因此必须是 public
     void onMessage(const char *body, size_t sz)
     {
+        LOG_DEBUG("收到消息, 进行消息存储处理");
         // 1. 取出序列化的消息内容，进行反序列化
         lotso_im::MessageInfo message;
         bool ret = message.ParseFromArray(body, sz);
@@ -263,7 +267,7 @@ public:
         }
         // 2. 根据不同的消息类型进行不同的处理
         std::string file_id, file_name, content;
-        int64_t file_size;
+        int64_t file_size = 0;
         switch (message.message().message_type()) {
             // 如果是一个文本类型消息，取元信息存储到 ES
             case MessageType::STRING:
@@ -281,7 +285,8 @@ public:
             case MessageType::IMAGE:
             {
                 const auto &msg = message.message().image_message();
-                ret = _PutFile("", msg.image_content(), msg.image_content().size(), file_id);
+                file_size = msg.image_content().size();
+                ret = _PutFile("", msg.image_content(), file_size, file_id);
                 if(ret == false) {
                     LOG_ERROR("上传图片到文件子服务失败! ");
                     return;
@@ -303,7 +308,8 @@ public:
             case MessageType::SPEECH:
             {
                 const auto &msg = message.message().speech_message();
-                ret = _PutFile("", msg.file_contents(), msg.file_contents().size(), file_id);
+                file_size = msg.file_contents().size();
+                ret = _PutFile("", msg.file_contents(), file_size, file_id);
                 if(ret == false) {
                     LOG_ERROR("上传语音到文件子服务失败! ");
                     return;
@@ -318,6 +324,9 @@ public:
         lotso_im::Message msg(message.message_id(), message.chat_session_id(), message.sender().user_id(), message.message().message_type(), boost::posix_time::from_time_t(message.timestamp()));
         msg.content(content);
         msg.file_id(file_id);
+        if(!file_name.empty()) {
+            msg.file_name(file_name);
+        }
         msg.file_size(file_size);
         ret = _mysql_message->insert(msg);
         if(ret == false) {
@@ -476,11 +485,15 @@ public:
         _redis_client = RedisClientFactory::create(host, port, db, conn_pool_count);
     }
     // 构造服务发现客户端对象
-    void make_discovery_object(const std::string &reg_host, const std::string &base_service_name, const std::string &file_service_name)
+    void make_discovery_object(const std::string &reg_host, const std::string &base_service_name, const std::string &file_service_name, const std::string &user_service_name)
     {
+        _user_service_name = user_service_name;
         _file_service_name = file_service_name;
         _mm_channels = std::make_shared<ServiceManager>();
         _mm_channels->declared(file_service_name);
+        _mm_channels->declared(user_service_name);
+        LOG_DEBUG("设置文件子服务为需要添加管理的子服务: {}", file_service_name);
+        LOG_DEBUG("设置用户子服务为需要添加管理的子服务: {}", user_service_name);
         auto put_cb = std::bind(&ServiceManager::onServiceOnline, _mm_channels.get(), std::placeholders::_1, std::placeholders::_2);
         auto del_cb = std::bind(&ServiceManager::onServiceOffline, _mm_channels.get(), std::placeholders::_1, std::placeholders::_2);
         _service_discover = std::make_shared<Discovery>(reg_host, base_service_name, put_cb, del_cb);

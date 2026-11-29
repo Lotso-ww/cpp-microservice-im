@@ -72,10 +72,16 @@ target_link_libraries(${target} -lgflags -lspdlog
     -lprotobuf -lleveldb -letcd-cpp-api -lamqpcpp -lev 
 )
 
+set(trans_user_client "trans_user_client")
+set(trans_user_files ${CMAKE_CURRENT_SOURCE_DIR}/test/transmite_user_client.cc)
+add_executable(${trans_user_client} ${trans_user_files} ${proto_srcs})
+target_link_libraries(${trans_user_client} -lgtest -lgflags -lspdlog -lfmt -lbrpc -lssl -lcrypto -lprotobuf -lleveldb -letcd-cpp-api -lcpprest -lcurl /usr/local/lib/libjsoncpp.so.19)
 # 测试
 set(test_client "transmite_client")
 set(test_files "")
 aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR}/test test_files)
+# transmite_user_client.cc 已单独作为 trans_user_client 目标编译, 且含有 main, 不能重复并入
+list(REMOVE_ITEM test_files ${CMAKE_CURRENT_SOURCE_DIR}/test/transmite_user_client.cc)
 add_executable(${test_client} ${test_files} ${proto_srcs})
 target_link_libraries(${test_client} -lgtest -lgflags -lspdlog -lfmt -lbrpc -lssl -lcrypto -lprotobuf -lleveldb -letcd-cpp-api -lcpprest -lcurl /usr/local/lib/libjsoncpp.so.19)
 
@@ -86,4 +92,4 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../odb)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../third/include)
 
 #8. 设置安装路径
-INSTALL(TARGETS ${target} ${test_client} RUNTIME DESTINATION bin)
+INSTALL(TARGETS ${target} ${test_client} ${trans_user_client} RUNTIME DESTINATION bin)
