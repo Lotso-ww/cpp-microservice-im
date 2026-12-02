@@ -11,7 +11,6 @@
 #include <odb/query.hxx>
 #include <odb/result.hxx>
 #include <odb/transaction.hxx>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -73,7 +72,7 @@ public:
             odb::transaction trans(_db->begin());
             typedef odb::query<SingleChatSession> query;
             typedef odb::result<SingleChatSession> result;
-            result r(_db->query<SingleChatSession>(query::css::chat_session_type == static_cast<unsigned char>(ChatSessionType::SINGLE) &&
+            result r(_db->query<SingleChatSession>(query::css::chat_session_type == ChatSessionType::SINGLE &&
                 query::csm1::user_id == uid && query::csm1::user_id != query::csm1::user_id
             ));
             for(result::iterator i(r.begin()); i != r.end(); i++)
@@ -94,7 +93,7 @@ public:
             odb::transaction trans(_db->begin());
             typedef odb::query<GroupChatSession> query;
             typedef odb::result<GroupChatSession> result;
-            result r(_db->query<GroupChatSession>(query::css::chat_session_type == static_cast<unsigned char>(ChatSessionType::GROUP) &&
+            result r(_db->query<GroupChatSession>(query::css::chat_session_type == ChatSessionType::GROUP &&
                 query::csm::user_id == uid
             ));
             for(result::iterator i(r.begin()); i != r.end(); i++)

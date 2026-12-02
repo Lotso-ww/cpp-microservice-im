@@ -2,6 +2,7 @@
  * compiler for C++.
  */
 
+USE `my_im`;
 DROP TABLE IF EXISTS `chat_session_member`;
 
 CREATE TABLE `chat_session_member` (

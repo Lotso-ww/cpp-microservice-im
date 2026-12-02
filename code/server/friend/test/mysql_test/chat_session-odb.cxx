@@ -164,7 +164,7 @@ namespace odb
     // _chat_session_type
     //
     b[n].buffer_type = MYSQL_TYPE_TINY;
-    b[n].is_unsigned = 1;
+    b[n].is_unsigned = 0;
     b[n].buffer = &i._chat_session_type_value;
     b[n].is_null = &i._chat_session_type_null;
     n++;
@@ -253,13 +253,13 @@ namespace odb
     // _chat_session_type
     //
     {
-      unsigned char const& v =
+      ::lotso_im::ChatSessionType const& v =
         o._chat_session_type;
 
       bool is_null (false);
       mysql::value_traits<
-          unsigned char,
-          mysql::id_utiny >::set_image (
+          ::lotso_im::ChatSessionType,
+          mysql::id_tiny >::set_image (
         i._chat_session_type_value, is_null, v);
       i._chat_session_type_null = is_null;
     }
@@ -323,12 +323,12 @@ namespace odb
     // _chat_session_type
     //
     {
-      unsigned char& v =
+      ::lotso_im::ChatSessionType& v =
         o._chat_session_type;
 
       mysql::value_traits<
-          unsigned char,
-          mysql::id_utiny >::set_value (
+          ::lotso_im::ChatSessionType,
+          mysql::id_tiny >::set_value (
         v,
         i._chat_session_type_value,
         i._chat_session_type_null);
@@ -905,15 +905,15 @@ namespace odb
     r += "FROM `chat_session` AS `css`";
 
     r += " LEFT JOIN `chat_session_member` AS `csm1` ON";
-    // From chat_session.hxx:47:17
+    // From chat_session.hxx:48:17
     r += query_columns::csm1::session_id == query_columns::css::chat_session_id;
 
     r += " LEFT JOIN `chat_session_member` AS `csm2` ON";
-    // From chat_session.hxx:48:17
+    // From chat_session.hxx:49:17
     r += query_columns::csm2::session_id == query_columns::css::chat_session_id;
 
     query_base_type c (
-      // From chat_session.hxx:49:17
+      // From chat_session.hxx:50:17
       (q.empty () ? query_base_type::true_expr : q));
 
     c.optimize ();
@@ -1096,11 +1096,11 @@ namespace odb
     r += "FROM `chat_session` AS `css`";
 
     r += " LEFT JOIN `chat_session_member` AS `csm` ON";
-    // From chat_session.hxx:59:17
+    // From chat_session.hxx:60:17
     r += query_columns::csm::session_id == query_columns::css::chat_session_id;
 
     query_base_type c (
-      // From chat_session.hxx:60:17
+      // From chat_session.hxx:61:17
       (q.empty () ? query_base_type::true_expr : q));
 
     c.optimize ();

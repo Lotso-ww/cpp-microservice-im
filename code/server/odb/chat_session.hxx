@@ -15,8 +15,8 @@ enum class ChatSessionType {
 #pragma db object table("chat_session")
 class ChatSession {
 public:
-    ChatSession() = default;
-    ChatSession(const std::string &ssid, const std::string &ssname, const unsigned int &sstype)
+    ChatSession() {}
+    ChatSession(const std::string &ssid, const std::string &ssname, const ChatSessionType &sstype)
         : _chat_session_id(ssid)
         , _chat_session_name(ssname)
         , _chat_session_type(sstype)
@@ -28,8 +28,8 @@ public:
     std::string chat_session_name() const { return _chat_session_name; }
     void chat_session_name(const std::string &ssname) { _chat_session_name = ssname; }
 
-    unsigned char chat_session_type() const { return _chat_session_type; }
-    void chat_session_type(unsigned char sstype) { _chat_session_type = sstype; }
+    ChatSessionType chat_session_type() const { return _chat_session_type; }
+    void chat_session_type(ChatSessionType sstype) { _chat_session_type = sstype; }
 private:
     friend class odb::access;
     #pragma db id auto
@@ -38,7 +38,8 @@ private:
     std::string _chat_session_id;
     #pragma db type("varchar(64)")
     std::string _chat_session_name;
-    unsigned char _chat_session_type; // 1-单聊 2-群聊
+    #pragma db type("tinyint")
+    ChatSessionType _chat_session_type; // 1-单聊 2-群聊
 };
 
 // 运行时条件由调用方传入，例如:

@@ -9,6 +9,7 @@ namespace  lotso_im
 #pragma db object table("relation")
 class Relation {
 public:
+    Relation() {}
     Relation(const std::string &uid, const std::string &pid)
         : _user_id(uid)
         , _peer_id(pid)

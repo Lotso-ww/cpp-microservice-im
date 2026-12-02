@@ -188,9 +188,9 @@ namespace odb
     typedef
     mysql::query_column<
       mysql::value_traits<
-        unsigned char,
-        mysql::id_utiny >::query_type,
-      mysql::id_utiny >
+        ::lotso_im::ChatSessionType,
+        mysql::id_tiny >::query_type,
+      mysql::id_tiny >
     chat_session_type_type_;
 
     static const chat_session_type_type_ chat_session_type;
@@ -256,7 +256,7 @@ namespace odb
 
       // _chat_session_type
       //
-      unsigned char _chat_session_type_value;
+      signed char _chat_session_type_value;
       my_bool _chat_session_type_null;
 
       std::size_t version;

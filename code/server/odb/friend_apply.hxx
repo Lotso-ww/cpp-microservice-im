@@ -9,6 +9,7 @@ namespace  lotso_im
 #pragma db object table("friend_apply")
 class FriendApply {
 public:
+    FriendApply() {} 
     FriendApply(const std::string &eid, const std::string &uid, const std::string &pid)
         : _event_id(eid)
         , _user_id(uid)

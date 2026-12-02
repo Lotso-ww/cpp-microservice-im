@@ -2,13 +2,14 @@
  * compiler for C++.
  */
 
+USE `my_im`;
 DROP TABLE IF EXISTS `chat_session`;
 
 CREATE TABLE `chat_session` (
   `id` BIGINT UNSIGNED NOT NULL PRIMARY KEY AUTO_INCREMENT,
   `chat_session_id` varchar(64) NOT NULL,
   `chat_session_name` varchar(64) NOT NULL,
-  `chat_session_type` TINYINT UNSIGNED NOT NULL)
+  `chat_session_type` tinyint NOT NULL)
  ENGINE=InnoDB;
 
 CREATE UNIQUE INDEX `chat_session_id_i`
