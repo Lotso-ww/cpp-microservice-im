@@ -3,6 +3,7 @@
  */
 
 USE `my_im`;
+
 DROP TABLE IF EXISTS `chat_session`;
 
 CREATE TABLE `chat_session` (

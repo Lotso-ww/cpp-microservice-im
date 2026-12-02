@@ -60,17 +60,18 @@ public:
         typedef odb::query<Relation> query;
         typedef odb::result<Relation> result;
         result r;
+        bool flag = false;
         try {
             odb::transaction trans(_db->begin());
             typedef odb::query<Relation> query;
             typedef odb::result<Relation> result;
             r = _db->query<Relation>(query::user_id == uid && query::peer_id == pid);
+            flag = !r.empty();
             trans.commit();
         } catch (const std::exception &e) {
             LOG_ERROR("获取用户好友关系失败: {}-{}:{}! ", uid, pid, e.what());
         }
-        if(r.empty()) return false;
-        return true;
+        return flag;
     }
     // 获取指定用户的好友ID列表
     std::vector<std::string> friends(const std::string &uid)

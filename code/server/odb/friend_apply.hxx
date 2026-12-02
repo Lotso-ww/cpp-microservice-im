@@ -30,9 +30,9 @@ private:
     unsigned long _id;
     #pragma db type("varchar(64)") index unique
     std::string _event_id;
-    #pragma db type("varchar(64)") index unique
+    #pragma db type("varchar(64)") index
     std::string _user_id; // 我的id
-    #pragma db type("varchar(64)") index unique
+    #pragma db type("varchar(64)") index
     std::string _peer_id; // 好友id
 };
 }

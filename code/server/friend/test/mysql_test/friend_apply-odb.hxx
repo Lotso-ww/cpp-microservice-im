@@ -283,6 +283,9 @@ namespace odb
     static void
     persist (database&, object_type&);
 
+    static pointer_type
+    find (database&, const id_type&);
+
     static bool
     find (database&, const id_type&, object_type&);
 
