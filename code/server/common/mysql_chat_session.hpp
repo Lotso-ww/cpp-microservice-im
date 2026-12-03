@@ -1,6 +1,7 @@
 #pragma once
 #include "chat_session.hxx"
 #include "chat_session-odb.hxx"
+#include "chat_session_member.hxx"
 #include "logger.hpp"
 #include <boost/date_time/posix_time/ptime.hpp>
 #include <boost/date_time/posix_time/time_formatters.hpp>
@@ -42,6 +43,8 @@ public:
             typedef odb::query<ChatSession> query;
             typedef odb::result<ChatSession> result;
             _db->erase_query<ChatSession>(query::chat_session_id == ssid);
+            typedef odb::query<ChatSessionMember> mquery;
+            _db->erase_query<ChatSessionMember>(mquery::session_id == ssid); // 我们这里需要把对应的会话成员表中的信息也删除掉才是合理的
             trans.commit();
         } catch (const std::exception &e) {
             LOG_ERROR("删除会话失败: {}:{}! ", ssid, e.what());
@@ -73,7 +76,7 @@ public:
             typedef odb::query<SingleChatSession> query;
             typedef odb::result<SingleChatSession> result;
             result r(_db->query<SingleChatSession>(query::css::chat_session_type == ChatSessionType::SINGLE &&
-                query::csm1::user_id == uid && query::csm1::user_id != query::csm1::user_id
+                query::csm1::user_id == uid && query::csm1::user_id != query::csm2::user_id
             ));
             for(result::iterator i(r.begin()); i != r.end(); i++)
             {

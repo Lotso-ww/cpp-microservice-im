@@ -49,6 +49,59 @@ void a_insert_test(lotso_im::FriendApplyTable &tb)
     lotso_im::FriendApply fa3("uuid3", "用户ID2", "用户ID3");
     tb.insert(fa3);
 }
+void a_select_test(lotso_im::FriendApplyTable &tb)
+{
+    auto ret = tb.apply_users("用户ID3");
+    for(auto &uid : ret)
+    {
+        std::cout << uid << std::endl;
+    }
+}
+void a_remove_test(lotso_im::FriendApplyTable &tb)
+{
+    tb.remove("用户ID1", "用户ID3");
+}
+// 会话信息表
+void c_insert_test(lotso_im::ChatSessionTable &tb)
+{
+    lotso_im::ChatSession cs1("会话1", "会话名称1", lotso_im::ChatSessionType::SINGLE);
+    tb.insert(cs1);
+    lotso_im::ChatSession cs2("会话2", "会话名称2", lotso_im::ChatSessionType::GROUP);
+    tb.insert(cs2);
+}
+void c_select_test(lotso_im::ChatSessionTable &tb)
+{
+    auto info = tb.select("会话2");
+    if(info != nullptr)
+    {
+        std::cout << info->chat_session_id() << std::endl;
+        std::cout << info->chat_session_name() << std::endl;
+        std::cout << (int)info->chat_session_type() << std::endl;
+    }
+}
+void c_single_test(lotso_im::ChatSessionTable &tb)
+{
+    auto ret = tb.singleChatSession("cdf3-5fb374c3-0000");
+    for(auto &it : ret)
+    {
+        std::cout << it.chat_session_id << std::endl;
+        std::cout << it.friend_id << std::endl;
+    }
+}
+void c_group_test(lotso_im::ChatSessionTable &tb)
+{
+    auto ret = tb.groupChatSession("用户ID1");
+    for(auto &it : ret)
+    {
+        std::cout << it.chat_session_id << std::endl;
+        std::cout << it.chat_session_name << std::endl;
+    }
+}
+void c_remove_test(lotso_im::ChatSessionTable &tb)
+{
+    tb.remove("会话3");
+    tb.remove("会话4");
+}
 int main(int argc, char *argv[])
 {
     google::ParseCommandLineFlags(&argc, &argv, true);
@@ -61,6 +114,14 @@ int main(int argc, char *argv[])
     // r_select_test(rt);
     // r_remove_test(rt);
     // r_exists_test(rt);
-    a_insert_test(fat);
+    // a_insert_test(fat);
+    // a_select_test(fat);
+    // a_remove_test(fat);
+    // c_insert_test(cst);
+    // c_select_test(cst);
+    // c_single_test(cst);
+    // std::cout << "--------------------------" << std::endl;
+    // c_group_test(cst);
+    c_remove_test(cst);
     return 0;
 }
