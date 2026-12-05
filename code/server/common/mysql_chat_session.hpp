@@ -52,6 +52,27 @@ public:
         }
         return true;
     }
+        bool remove(const std::string &uid, const std::string &pid)
+    {
+        try {
+            odb::transaction trans(_db->begin());
+            typedef odb::query<SingleChatSessionID> ID_query;
+            typedef odb::result<SingleChatSessionID> ID_result;
+            auto ret = _db->query_one<SingleChatSessionID>(ID_query::css::chat_session_type == ChatSessionType::SINGLE && 
+                ID_query::csm1::user_id == uid && ID_query::csm2::user_id == pid);
+            std::string cssid = ret->chat_session_id;
+            typedef odb::query<ChatSession> query;
+            typedef odb::result<ChatSession> result;
+            _db->erase_query<ChatSession>(query::chat_session_id == cssid);
+            typedef odb::query<ChatSessionMember> mquery;
+            _db->erase_query<ChatSessionMember>(mquery::session_id == cssid); // 我们这里需要把对应的会话成员表中的信息也删除掉才是合理的
+            trans.commit();
+        } catch (const std::exception &e) {
+            LOG_ERROR("删除会话失败: {}-{}:{}! ", uid, pid, e.what());
+            return false;
+        }
+        return true;
+    }
     // 选择会话
     std::shared_ptr<ChatSession> select(const std::string &ssid)
     {

@@ -130,6 +130,25 @@ namespace odb
     static void
     callback (database&, view_type&, callback_event);
   };
+
+  // SingleChatSessionID
+  //
+  template <>
+  struct class_traits< ::lotso_im::SingleChatSessionID >
+  {
+    static const class_kind kind = class_view;
+  };
+
+  template <>
+  class access::view_traits< ::lotso_im::SingleChatSessionID >
+  {
+    public:
+    typedef ::lotso_im::SingleChatSessionID view_type;
+    typedef ::lotso_im::SingleChatSessionID* pointer_type;
+
+    static void
+    callback (database&, view_type&, callback_event);
+  };
 }
 
 #include <odb/details/buffer.hxx>
@@ -490,6 +509,63 @@ namespace odb
   {
   };
 
+  // SingleChatSessionID
+  //
+  template <>
+  class access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >:
+    public access::view_traits< ::lotso_im::SingleChatSessionID >
+  {
+    public:
+    struct image_type
+    {
+      // chat_session_id
+      //
+      details::buffer chat_session_id_value;
+      unsigned long chat_session_id_size;
+      my_bool chat_session_id_null;
+
+      std::size_t version;
+    };
+
+    typedef mysql::view_statements<view_type> statements_type;
+
+    struct css_tag;
+    struct csm1_tag;
+    struct csm2_tag;
+
+    typedef mysql::query_base query_base_type;
+    struct query_columns;
+
+    static const bool versioned = false;
+
+    static bool
+    grow (image_type&,
+          my_bool*);
+
+    static void
+    bind (MYSQL_BIND*,
+          image_type&);
+
+    static void
+    init (view_type&,
+          const image_type&,
+          database*);
+
+    static const std::size_t column_count = 1UL;
+
+    static query_base_type
+    query_statement (const query_base_type&);
+
+    static result<view_type>
+    query (database&, const query_base_type&);
+  };
+
+  template <>
+  class access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_common >:
+    public access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >
+  {
+  };
+
   // ChatSession
   //
   // SingleChatSession
@@ -600,6 +676,71 @@ namespace odb
         id_mysql,
         access::view_traits_impl< ::lotso_im::GroupChatSession, id_mysql >::csm_tag> >
     csm;
+  };
+
+  // SingleChatSessionID
+  //
+  template <>
+  struct alias_traits<
+    ::lotso_im::ChatSession,
+    id_mysql,
+    access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::css_tag>
+  {
+    static const char table_name[];
+  };
+
+  template <>
+  struct alias_traits<
+    ::lotso_im::ChatSessionMember,
+    id_mysql,
+    access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::csm1_tag>
+  {
+    static const char table_name[];
+  };
+
+  template <>
+  struct alias_traits<
+    ::lotso_im::ChatSessionMember,
+    id_mysql,
+    access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::csm2_tag>
+  {
+    static const char table_name[];
+  };
+
+  struct access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::query_columns
+  {
+    // css
+    //
+    typedef
+    odb::pointer_query_columns<
+      ::lotso_im::ChatSession,
+      id_mysql,
+      odb::alias_traits< ::lotso_im::ChatSession,
+        id_mysql,
+        access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::css_tag> >
+    css;
+
+    // csm1
+    //
+    typedef
+    odb::pointer_query_columns<
+      ::lotso_im::ChatSessionMember,
+      id_mysql,
+      odb::alias_traits< ::lotso_im::ChatSessionMember,
+        id_mysql,
+        access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::csm1_tag> >
+    csm1;
+
+    // csm2
+    //
+    typedef
+    odb::pointer_query_columns<
+      ::lotso_im::ChatSessionMember,
+      id_mysql,
+      odb::alias_traits< ::lotso_im::ChatSessionMember,
+        id_mysql,
+        access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::csm2_tag> >
+    csm2;
   };
 }
 

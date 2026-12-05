@@ -55,6 +55,42 @@ public:
             response->set_errmsg(errmsg);
             return;
         };
+        // 1. 提取请求中的关键要素：用户ID
+        std::string rid = request->request_id();
+        std::string uid = request->user_id();
+        // 2. 从数据库中查询获取用户的好友ID
+        auto friend_id_lists = _mysql_relation->friends(uid);
+        // 3. 从用户子服务批量获取用户信息
+        auto channel = _mm_channels->choose(_user_service_name);
+        if(!channel) {
+            LOG_ERROR("{} - 获取用户子服务信道失败! ", rid);
+            return err_response(rid, "获取用户子服务信道失败!");
+        }
+        UserService_Stub stub(channel.get());
+        GetMultiUserInfoReq req;
+        GetMultiUserInfoRsp rsp;
+        req.set_request_id(rid);
+        for(auto &user_id : friend_id_lists) {
+            req.add_users_id(user_id);
+        }
+        brpc::Controller cntl;
+        stub.GetMultiUserInfo(&cntl, &req, &rsp, nullptr);
+        if(cntl.Failed() == true) {
+            LOG_ERROR("{} - 用户子服务调用失败 - {}", rid, cntl.ErrorText());
+            return err_response(rid, "用户子服务调用失败!");
+        }
+        if(response->success() == false) {
+            LOG_ERROR("{} - 批量获取用户信息失败 - {}", rid, rsp.errmsg());
+            return err_response(rid, "批量获取用户信息失败!");
+        }
+        // 4. 组织响应
+        response->set_request_id(rid);
+        response->set_success(true);
+        for(const auto &user_it : rsp.users_info())
+        {
+            auto user_info = response->add_friend_list();
+            user_info->CopyFrom(user_it.second);
+        }
     }
   virtual void FriendRemove(::google::protobuf::RpcController* controller,
                        const ::lotso_im::FriendRemoveReq* request,
@@ -68,6 +104,25 @@ public:
             response->set_errmsg(errmsg);
             return;
         };
+        // 1. 提取关键要素：当前用户ID，要删除的好友ID
+        std::string rid = request->request_id();
+        std::string uid = request->user_id();
+        std::string pid = request->peer_id();
+        // 2. 从好友关系表中，删除好友关系信息
+        auto ret = _mysql_relation->remove(uid, pid);
+        if(ret == false) {
+            LOG_ERROR("从数据库删除好友信息失败!");
+            return err_response(rid, "从数据库删除好友信息失败!");
+        }
+        // 3. 从会话信息表中，删除聊天会话 -- 同时会删除会话成员表中的成员信息
+        ret = _mysql_chat_session->remove(uid, pid);
+        if(ret == false) {
+            LOG_ERROR("从数据库删除好友会话信息和会话对应成员信息失败!");
+            return err_response(rid, "从数据库删除好友会话信息和会话对应成员信息失败!");
+        }
+        // 4. 组织响应 
+        response->set_request_id(rid);
+        response->set_success(true);
     }
   virtual void FriendAdd(::google::protobuf::RpcController* controller,
                        const ::lotso_im::FriendAddReq* request,

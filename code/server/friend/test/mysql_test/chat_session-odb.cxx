@@ -1157,6 +1157,168 @@ namespace odb
 
     return result<view_type> (r);
   }
+
+  // SingleChatSessionID
+  //
+
+  const char alias_traits<  ::lotso_im::ChatSession,
+    id_mysql,
+    access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::css_tag>::
+  table_name[] = "`css`";
+
+  const char alias_traits<  ::lotso_im::ChatSessionMember,
+    id_mysql,
+    access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::csm1_tag>::
+  table_name[] = "`csm1`";
+
+  const char alias_traits<  ::lotso_im::ChatSessionMember,
+    id_mysql,
+    access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::csm2_tag>::
+  table_name[] = "`csm2`";
+
+  bool access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::
+  grow (image_type& i,
+        my_bool* t)
+  {
+    ODB_POTENTIALLY_UNUSED (i);
+    ODB_POTENTIALLY_UNUSED (t);
+
+    bool grew (false);
+
+    // chat_session_id
+    //
+    if (t[0UL])
+    {
+      i.chat_session_id_value.capacity (i.chat_session_id_size);
+      grew = true;
+    }
+
+    return grew;
+  }
+
+  void access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::
+  bind (MYSQL_BIND* b,
+        image_type& i)
+  {
+    using namespace mysql;
+
+    mysql::statement_kind sk (statement_select);
+    ODB_POTENTIALLY_UNUSED (sk);
+
+    std::size_t n (0);
+
+    // chat_session_id
+    //
+    b[n].buffer_type = MYSQL_TYPE_STRING;
+    b[n].buffer = i.chat_session_id_value.data ();
+    b[n].buffer_length = static_cast<unsigned long> (
+      i.chat_session_id_value.capacity ());
+    b[n].length = &i.chat_session_id_size;
+    b[n].is_null = &i.chat_session_id_null;
+    n++;
+  }
+
+  void access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::
+  init (view_type& o,
+        const image_type& i,
+        database* db)
+  {
+    ODB_POTENTIALLY_UNUSED (o);
+    ODB_POTENTIALLY_UNUSED (i);
+    ODB_POTENTIALLY_UNUSED (db);
+
+    // chat_session_id
+    //
+    {
+      ::std::string& v =
+        o.chat_session_id;
+
+      mysql::value_traits<
+          ::std::string,
+          mysql::id_string >::set_value (
+        v,
+        i.chat_session_id_value,
+        i.chat_session_id_size,
+        i.chat_session_id_null);
+    }
+  }
+
+  access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::query_base_type
+  access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::
+  query_statement (const query_base_type& q)
+  {
+    query_base_type r (
+      "SELECT "
+      "`css`.`chat_session_id` ");
+
+    r += "FROM `chat_session` AS `css`";
+
+    r += " LEFT JOIN `chat_session_member` AS `csm1` ON";
+    // From chat_session.hxx:71:17
+    r += query_columns::csm1::session_id == query_columns::css::chat_session_id;
+
+    r += " LEFT JOIN `chat_session_member` AS `csm2` ON";
+    // From chat_session.hxx:72:17
+    r += query_columns::csm2::session_id == query_columns::css::chat_session_id;
+
+    query_base_type c (
+      // From chat_session.hxx:73:17
+      (q.empty () ? query_base_type::true_expr : q));
+
+    c.optimize ();
+
+    if (!c.empty ())
+    {
+      r += " ";
+      r += c.clause_prefix ();
+      r += c;
+    }
+
+    return r;
+  }
+
+  result< access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::view_type >
+  access::view_traits_impl< ::lotso_im::SingleChatSessionID, id_mysql >::
+  query (database& db, const query_base_type& q)
+  {
+    using namespace mysql;
+    using odb::details::shared;
+    using odb::details::shared_ptr;
+
+    mysql::connection& conn (
+      mysql::transaction::current ().connection (db));
+    statements_type& sts (
+      conn.statement_cache ().find_view<view_type> ());
+
+    image_type& im (sts.image ());
+    binding& imb (sts.image_binding ());
+
+    if (im.version != sts.image_version () || imb.version == 0)
+    {
+      bind (imb.bind, im);
+      sts.image_version (im.version);
+      imb.version++;
+    }
+
+    const query_base_type& qs (query_statement (q));
+    qs.init_parameters ();
+    shared_ptr<select_statement> st (
+      new (shared) select_statement (
+        conn,
+        qs.clause (),
+        false,
+        true,
+        qs.parameters_binding (),
+        imb));
+
+    st->execute ();
+
+    shared_ptr< odb::view_result_impl<view_type> > r (
+      new (shared) mysql::view_result_impl<view_type> (
+        qs, st, sts, 0));
+
+    return result<view_type> (r);
+  }
 }
 
 #include <odb/post.hxx>

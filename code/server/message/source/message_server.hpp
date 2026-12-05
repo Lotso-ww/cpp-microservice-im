@@ -356,7 +356,7 @@ private:
         brpc::Controller cntl;
         stub.GetMultiUserInfo(&cntl, &req, &rsp, nullptr);
         if(cntl.Failed() == true || rsp.success() == false) {
-            LOG_ERROR("文件子服务调用失败 - {}", cntl.ErrorText());
+            LOG_ERROR("用户子服务调用失败 - {}", cntl.ErrorText());
             return false;
         }
         const auto &umap = rsp.users_info();
