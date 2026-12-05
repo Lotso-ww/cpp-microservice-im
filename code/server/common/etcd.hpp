@@ -5,6 +5,13 @@
 #include <etcd/KeepAlive.hpp>
 #include <etcd/Watcher.hpp>
 #include <etcd/Response.hpp>
+// etcd-cpp-apiv3 依赖的 cpprestsdk（/usr/include/cpprest/details/cpprest_compat.h）
+// 在非 Windows 平台把 dllimport 定义成空宏且不做清理，泄漏到后续头文件中：
+// <curl/curl.h> 的 __has_declspec_attribute(dllimport) 会被展开成零参调用，
+// clang/clangd 因此报 "too few arguments provided to function-like macro invocation"
+#ifdef dllimport
+#undef dllimport
+#endif
 #include <functional>
 #include <memory>
 #include <string>
