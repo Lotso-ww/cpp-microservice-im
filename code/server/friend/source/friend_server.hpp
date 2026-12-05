@@ -12,6 +12,7 @@
 #include <sw/redis++/redis.h>
 #include <vector>
 #include "channel.hpp"    // 信道管理模块封装
+#include "chat_session.hxx"
 #include "etcd.hpp"       // 服务注册模块封装
 #include "data_es.hpp"    // es 数据管理客户端封装
 #include "mysql_factory.hpp"    // mysql 连接工厂封装
@@ -111,13 +112,13 @@ public:
         // 2. 从好友关系表中，删除好友关系信息
         auto ret = _mysql_relation->remove(uid, pid);
         if(ret == false) {
-            LOG_ERROR("从数据库删除好友信息失败!");
+            LOG_ERROR("{} - 从数据库删除好友信息失败!", rid);
             return err_response(rid, "从数据库删除好友信息失败!");
         }
         // 3. 从会话信息表中，删除聊天会话 -- 同时会删除会话成员表中的成员信息
         ret = _mysql_chat_session->remove(uid, pid);
         if(ret == false) {
-            LOG_ERROR("从数据库删除好友会话信息和会话对应成员信息失败!");
+            LOG_ERROR("{} - 从数据库删除好友会话信息和会话对应成员信息失败!", rid);
             return err_response(rid, "从数据库删除好友会话信息和会话对应成员信息失败!");
         }
         // 4. 组织响应 
@@ -136,6 +137,34 @@ public:
             response->set_errmsg(errmsg);
             return;
         };
+        // 1. 提取请求中的关键要素：申请人用户ID，被申请人用户ID
+        std::string rid = request->request_id();
+        std::string uid = request->user_id();
+        std::string pid = request->respondent_id();
+        // 2. 判断两人是否已经是好友
+        bool ret = _mysql_relation->exists(uid, pid);
+        if(ret == true) {
+            LOG_ERROR("{} - 申请好友失败, {}和{}已经是好友关系!", rid, uid, pid);
+            return err_response(rid, "申请好友失败, 两者已经是好友!");
+        }
+        // 3. 当前是否已经申请过好友（但是如果是对方申请我还是可以的，这个不判断，就是你申请过别人为好友并不影响别人申请你为好友）
+        ret = _mysql_friend_apply->exists(uid, pid);
+        if(ret == true) {
+            LOG_ERROR("{} - 申请好友失败, 已经申请过对方为好友!", rid, uid, pid);
+            return err_response(rid, "申请好友失败, 已经申请过对方为好友!");
+        }
+        // 4. 向好友申请表中，新增申请信息
+        std::string eid = uuid();
+        FriendApply ev(eid, uid, pid);
+        ret = _mysql_friend_apply->insert(ev);
+        if(ret == false) {
+            LOG_ERROR("{} - 向数据库新增好友申请事件失败!", rid, uid, pid);
+            return err_response(rid, "向数据库新增好友申请事件失败!");
+        }
+        // 5. 组织响应
+        response->set_request_id(rid);
+        response->set_success(true);
+        response->set_notify_event_id(eid);
     }
   virtual void FriendAddProcess(::google::protobuf::RpcController* controller,
                        const ::lotso_im::FriendAddProcessReq* request,
@@ -149,6 +178,55 @@ public:
             response->set_errmsg(errmsg);
             return;
         };
+        // 1. 提取请求中的关键要素：申请人用户ID；被申请人用户ID；处理结果；事件ID
+        std::string rid = request->request_id();
+        std::string aid = request->apply_user_id(); // 申请人
+        std::string uid = request->user_id(); // 被申请人
+        bool agree = request->agree();
+        // 2. 判断有没有该申请事件
+        bool ret = _mysql_friend_apply->exists(aid, uid);
+        if(ret == false) {
+            LOG_ERROR("{} - 没有找到{}-{}对应的好友申请事件!", rid, aid, uid);
+            return err_response(rid, "没有找到对应的好友申请事件!");
+        }
+        // 3. 如果有：可以处理 -- 删除申请事件 -- 事件已经处理完毕
+       ret = _mysql_friend_apply->remove(aid, uid);
+        if(ret == false) {
+            LOG_ERROR("{} - 从数据库删除申请事件{}-{} 失败!", rid, aid, uid);
+            return err_response(rid, "从数据库删除申请事件失败!");
+        }
+        // 4. 如果处理结果是同意：向数据库新增好友关系信息；新增单聊会话信息以及会话成员信息；拒绝的话就不用管了
+        std::string cssid;
+        if(agree == true) 
+        {
+            // 4.1 新增好友关系
+            ret = _mysql_relation->insert(aid, uid);
+            if (ret == false) {
+                LOG_ERROR("{} - 新增好友关系 - {}-{} 失败!", rid, aid, uid);
+                return err_response(rid, "新增好友关系失败!");
+            }
+            // 4.2 新增单聊会话信息
+            cssid = uuid();
+            ChatSession cs(cssid, "", ChatSessionType::SINGLE);
+            ret = _mysql_chat_session->insert(cs);
+            if(ret == false) {
+                LOG_ERROR("{} - 新增单聊会话信息 - {} 失败!", rid, cssid);
+                return err_response(rid, "新增单聊会话信息失败!");
+            }
+            // 4.3 新增单聊会话成员信息
+            ret = _mysql_chat_session_member->append(std::vector<std::shared_ptr<ChatSessionMember>>{
+                std::make_shared<ChatSessionMember>(cssid, aid),
+                std::make_shared<ChatSessionMember>(cssid, uid)});
+
+            if(ret == false) {
+                LOG_ERROR("{} - 新增单聊会话成员信息 - {} 失败!", rid, cssid);
+                return err_response(rid, "新增单聊会话成员信息失败!");
+            }
+        }
+        // 5. 组织响应
+        response->set_request_id(rid);
+        response->set_success(true);
+        response->set_new_session_id(cssid);
     }
   virtual void FriendSearch(::google::protobuf::RpcController* controller,
                        const ::lotso_im::FriendSearchReq* request,

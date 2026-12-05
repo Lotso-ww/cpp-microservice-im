@@ -58,18 +58,6 @@ namespace odb
     ODB_POTENTIALLY_UNUSED (x);
     ODB_POTENTIALLY_UNUSED (e);
   }
-
-  // SingleChatSessionID
-  //
-
-  inline
-  void access::view_traits< ::lotso_im::SingleChatSessionID >::
-  callback (database& db, view_type& x, callback_event e)
-  {
-    ODB_POTENTIALLY_UNUSED (db);
-    ODB_POTENTIALLY_UNUSED (x);
-    ODB_POTENTIALLY_UNUSED (e);
-  }
 }
 
 namespace odb
@@ -100,9 +88,6 @@ namespace odb
   //
 
   // GroupChatSession
-  //
-
-  // SingleChatSessionID
   //
 }
 

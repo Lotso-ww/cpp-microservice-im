@@ -56,10 +56,14 @@ public:
     {
         try {
             odb::transaction trans(_db->begin());
-            typedef odb::query<SingleChatSessionID> ID_query;
-            typedef odb::result<SingleChatSessionID> ID_result;
-            auto ret = _db->query_one<SingleChatSessionID>(ID_query::css::chat_session_type == ChatSessionType::SINGLE && 
+            typedef odb::query<SingleChatSession> ID_query;
+            typedef odb::result<SingleChatSession> ID_result;
+            auto ret = _db->query_one<SingleChatSession>(ID_query::css::chat_session_type == ChatSessionType::SINGLE && 
                 ID_query::csm1::user_id == uid && ID_query::csm2::user_id == pid);
+            if (!ret) {
+                LOG_WARN("会话不存在: {} - {}", uid, pid);
+                return false;   // 或视为幂等成功 return true
+            }
             std::string cssid = ret->chat_session_id;
             typedef odb::query<ChatSession> query;
             typedef odb::result<ChatSession> result;

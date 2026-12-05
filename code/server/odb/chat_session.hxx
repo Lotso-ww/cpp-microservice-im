@@ -66,13 +66,4 @@ struct GroupChatSession{
     std::string chat_session_name;
 };
 
-// css::chat_session_type == 1 && csm1::user_id == <我的uid> && csm2::user_id == <我的pid>
-#pragma db view object(ChatSession = css)\
-                object(ChatSessionMember = csm1: csm1::_session_id == css::_chat_session_id)\
-                object(ChatSessionMember = csm2: csm2::_session_id == css::_chat_session_id)\
-                query((?))
-struct SingleChatSessionID{
-    #pragma db column(css::_chat_session_id)
-    std::string chat_session_id;
-};
 }
