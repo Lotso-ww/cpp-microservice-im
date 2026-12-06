@@ -15,6 +15,7 @@
 #include <vector>
 #include "channel.hpp"    // 信道管理模块封装
 #include "chat_session.hxx"
+#include "chat_session_member.hxx"
 #include "etcd.hpp"       // 服务注册模块封装
 #include "data_es.hpp"    // es 数据管理客户端封装
 #include "mysql_factory.hpp"    // mysql 连接工厂封装
@@ -270,6 +271,7 @@ public:
             response->set_errmsg(errmsg);
             return;
         };
+        // 获取聊天会话的作用是：一个用户登录成功后，能够展示自己的历史聊天信息
         // 1. 提取请求中的关键要素：当前请求用户ID
         std::string rid = request->request_id();
         std::string uid = request->user_id();
@@ -331,6 +333,33 @@ public:
             response->set_errmsg(errmsg);
             return;
         };
+        // 创建会话，其实针对的是用户要创建一个群聊会话
+        // 1. 提取请求关键要素：会话名称，会话成员
+        std::string rid = request->request_id();
+        std::string cssname = request->chat_session_name();
+        // 2. 生成会话ID，向数据库添加会话信息，添加会话成员信息
+        std::string cssid = uuid();
+        ChatSession cs(cssid, "", ChatSessionType::GROUP);
+        auto ret = _mysql_chat_session->insert(cs);
+        if(ret == false) {
+            LOG_ERROR("{} - 向数据库新增群聊会话信息 - {} 失败!", rid, cssid);
+            return err_response(rid, "向数据库新增群聊会话信息失败!");
+        }
+        std::vector<std::shared_ptr<ChatSessionMember>> member_list;
+        for(int i = 0; i < request->member_id_list_size(); i++) {
+            auto csm = std::make_shared<ChatSessionMember>(cssid, request->member_id_list(i));
+            member_list.push_back(csm);
+        }
+        ret = _mysql_chat_session_member->append(member_list);
+        if(ret == false) {
+            LOG_ERROR("{} - 向数据库新增群聊会话成员信息 - {} 失败!", rid, cssid);
+            return err_response(rid, "向数据库新增群聊会话成员信息失败!");
+        }
+        // 3. 组织响应 -- 组织会话信息
+        response->set_request_id(rid);
+        response->set_success(true);
+        response->mutable_chat_session_info()->set_chat_session_id(cssid);
+        response->mutable_chat_session_info()->set_chat_session_name(cssname);
     }
   virtual void GetChatSessionMember(::google::protobuf::RpcController* controller,
                        const ::lotso_im::GetChatSessionMemberReq* request,
@@ -344,6 +373,32 @@ public:
             response->set_errmsg(errmsg);
             return;
         };
+        // 用于用户查看群聊成员信息的时候，进行成员信息展示
+        // 1. 提取关键要素：聊天会话ID
+        std::string rid = request->request_id();
+        std::string uid = request->user_id();
+        std::string cssid = request->chat_session_id();
+        // 2. 从数据库获取会话成员ID列表
+        auto res = _mysql_chat_session_member->members(cssid);
+        std::unordered_set<std::string> member_id_list;
+        for(auto &it : res) {
+            member_id_list.insert(it);
+        }
+        // 3. 从用户子服务批量获取用户信息
+        std::unordered_map<std::string, UserInfo> user_lists;
+        auto ret = GetUserInfo(rid, member_id_list, user_lists);
+        if (ret == false) {
+                LOG_ERROR("{} - 批量获取用户信息失败!", rid);
+                return err_response(rid, "批量获取用户信息失败!");
+        }
+        // 4. 组织响应
+        response->set_request_id(rid);
+        response->set_success(true);
+        for(const auto &user_it : user_lists)
+        {
+            auto user_info = response->add_member_info_list();
+            user_info->CopyFrom(user_it.second);
+        }
     }
   virtual void GetPendingFriendEventList(::google::protobuf::RpcController* controller,
                        const ::lotso_im::GetPendingFriendEventListReq* request,

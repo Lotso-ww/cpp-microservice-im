@@ -61,6 +61,14 @@ void a_remove_test(lotso_im::FriendApplyTable &tb)
 {
     tb.remove("用户ID1", "用户ID3");
 }
+void a_exist_test(lotso_im::FriendApplyTable &tb) 
+{
+    // 预期结果 1 0 1 0
+    std::cout << tb.exists("用户ID2", "用户ID3") << std::endl;
+    std::cout << tb.exists("用户ID1", "用户ID3") << std::endl;
+    std::cout << tb.exists("用户ID1", "用户ID2") << std::endl;
+    std::cout << tb.exists("用户ID2", "用户ID1") << std::endl;
+}
 // 会话信息表
 void c_insert_test(lotso_im::ChatSessionTable &tb)
 {
@@ -102,6 +110,10 @@ void c_remove_test(lotso_im::ChatSessionTable &tb)
     tb.remove("会话3");
     tb.remove("会话4");
 }
+void c_remove_test2(lotso_im::ChatSessionTable &tb)
+{
+    tb.remove("cdf3-5fb374c3-0000", "0d34-1355e6bc-0000");
+}
 int main(int argc, char *argv[])
 {
     google::ParseCommandLineFlags(&argc, &argv, true);
@@ -117,11 +129,13 @@ int main(int argc, char *argv[])
     // a_insert_test(fat);
     // a_select_test(fat);
     // a_remove_test(fat);
+    // a_exist_test(fat);
     // c_insert_test(cst);
     // c_select_test(cst);
     // c_single_test(cst);
     // std::cout << "--------------------------" << std::endl;
     // c_group_test(cst);
-    c_remove_test(cst);
+    // c_remove_test(cst);
+    c_remove_test2(cst);
     return 0;
 }
