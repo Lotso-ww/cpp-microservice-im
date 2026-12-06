@@ -10,6 +10,7 @@
 #include <odb/forward.hxx>
 #include <string>
 #include <sw/redis++/redis.h>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 #include "channel.hpp"    // 信道管理模块封装
@@ -61,34 +62,22 @@ public:
         std::string rid = request->request_id();
         std::string uid = request->user_id();
         // 2. 从数据库中查询获取用户的好友ID
-        auto friend_id_lists = _mysql_relation->friends(uid);
+        auto res = _mysql_relation->friends(uid);
+        std::unordered_set<std::string> friend_id_lists;
+            for (auto &id : res) {
+                friend_id_lists.insert(id);
+        }
         // 3. 从用户子服务批量获取用户信息
-        auto channel = _mm_channels->choose(_user_service_name);
-        if(!channel) {
-            LOG_ERROR("{} - 获取用户子服务信道失败! ", rid);
-            return err_response(rid, "获取用户子服务信道失败!");
-        }
-        UserService_Stub stub(channel.get());
-        GetMultiUserInfoReq req;
-        GetMultiUserInfoRsp rsp;
-        req.set_request_id(rid);
-        for(auto &user_id : friend_id_lists) {
-            req.add_users_id(user_id);
-        }
-        brpc::Controller cntl;
-        stub.GetMultiUserInfo(&cntl, &req, &rsp, nullptr);
-        if(cntl.Failed() == true) {
-            LOG_ERROR("{} - 用户子服务调用失败 - {}", rid, cntl.ErrorText());
-            return err_response(rid, "用户子服务调用失败!");
-        }
-        if(response->success() == false) {
-            LOG_ERROR("{} - 批量获取用户信息失败 - {}", rid, rsp.errmsg());
-            return err_response(rid, "批量获取用户信息失败!");
+        std::unordered_map<std::string, UserInfo> user_lists;
+        auto ret = GetUserInfo(rid, friend_id_lists, user_lists);
+        if (ret == false) {
+                LOG_ERROR("{} - 批量获取用户信息失败!", rid);
+                return err_response(rid, "批量获取用户信息失败!");
         }
         // 4. 组织响应
         response->set_request_id(rid);
         response->set_success(true);
-        for(const auto &user_it : rsp.users_info())
+        for(const auto &user_it : user_lists)
         {
             auto user_info = response->add_friend_list();
             user_info->CopyFrom(user_it.second);
@@ -254,32 +243,16 @@ public:
             user_id_lists.insert(it.user_id());
         }
         // 4. 根据获取到的用户ID，从用户子服务进行批量用户信息获取
-        auto channel = _mm_channels->choose(_user_service_name);
-        if(!channel) {
-            LOG_ERROR("{} - 获取用户子服务信道失败! ", rid);
-            return err_response(rid, "获取用户子服务信道失败!");
-        }
-        UserService_Stub stub(channel.get());
-        GetMultiUserInfoReq req;
-        GetMultiUserInfoRsp rsp;
-        req.set_request_id(rid);
-        for(auto &user_id : user_id_lists) {
-            req.add_users_id(user_id);
-        }
-        brpc::Controller cntl;
-        stub.GetMultiUserInfo(&cntl, &req, &rsp, nullptr);
-        if(cntl.Failed() == true) {
-            LOG_ERROR("{} - 用户子服务调用失败 - {}", rid, cntl.ErrorText());
-            return err_response(rid, "用户子服务调用失败!");
-        }
-        if(response->success() == false) {
-            LOG_ERROR("{} - 批量获取用户信息失败 - {}", rid, rsp.errmsg());
-            return err_response(rid, "批量获取用户信息失败!");
+        std::unordered_map<std::string, UserInfo> user_lists;
+        auto ret = GetUserInfo(rid, user_id_lists, user_lists);
+        if (ret == false) {
+                LOG_ERROR("{} - 批量获取用户信息失败!", rid);
+                return err_response(rid, "批量获取用户信息失败!");
         }
         // 5. 组织响应
         response->set_request_id(rid);
         response->set_success(true);
-        for(const auto &user_it : rsp.users_info())
+        for(const auto &user_it : user_lists)
         {
             auto user_info = response->add_user_info();
             user_info->CopyFrom(user_it.second);
@@ -297,6 +270,54 @@ public:
             response->set_errmsg(errmsg);
             return;
         };
+        // 1. 提取请求中的关键要素：当前请求用户ID
+        std::string rid = request->request_id();
+        std::string uid = request->user_id();
+        // 2. 从数据库中查询出用户的单聊会话列表
+        auto sf_list = _mysql_chat_session->singleChatSession(uid);
+        //   2.1 从单聊会话列表中，取出所有的好友ID，从用户子服务获取用户信息
+        std::unordered_set<std::string> user_id_lists;
+        for(const auto &f : sf_list) {
+            user_id_lists.insert(f.friend_id);
+        }
+        std::unordered_map<std::string, UserInfo> user_lists;
+        auto ret = GetUserInfo(rid, user_id_lists, user_lists);
+        if (ret == false) {
+                LOG_ERROR("{} - 批量获取用户信息失败!", rid);
+                return err_response(rid, "批量获取用户信息失败!");
+        }
+        //   2.2 设置响应会话信息：会话名称就是好友名称；会话头像就是好友头像 -- 放在第4步里面
+        // 3. 从数据库中查询出用户的群里会话列表
+        auto gf_list = _mysql_chat_session->groupChatSession(uid);
+        // 4. 根据所有会话ID，从消息存储子服务获取会话最后一条消息并组织响应
+        for(const auto &sf : sf_list) {
+            auto chat_session_info = response->add_chat_session_info_list();
+            chat_session_info->set_single_chat_friend_id(sf.friend_id);
+            chat_session_info->set_chat_session_id(sf.chat_session_id);
+            chat_session_info->set_chat_session_name(user_lists[sf.friend_id].nickname());
+            chat_session_info->set_avatar(user_lists[sf.friend_id].avatar());
+            MessageInfo message;
+            ret = GetRecentMessage(rid, sf.chat_session_id, message);
+            if (ret == false) {
+                LOG_ERROR("{} - 获取最近会话消息失败!", rid);
+                return err_response(rid, "获取最近会话消息失败!");
+            }
+            chat_session_info->mutable_prev_message()->CopyFrom(message);
+        }
+        for(const auto &gf : gf_list) {
+            auto chat_session_info = response->add_chat_session_info_list();
+            chat_session_info->set_chat_session_id(gf.chat_session_id);
+            chat_session_info->set_chat_session_name(gf.chat_session_name);
+            MessageInfo message;
+            ret = GetRecentMessage(rid, gf.chat_session_id, message);
+            if (ret == false) {
+                LOG_ERROR("{} - 获取最近会话消息失败!", rid);
+                return err_response(rid, "获取最近会话消息失败!");
+            }
+            chat_session_info->mutable_prev_message()->CopyFrom(message);
+        }
+        response->set_request_id(rid);
+        response->set_success(true);
     }
   virtual void ChatSessionCreate(::google::protobuf::RpcController* controller,
                        const ::lotso_im::ChatSessionCreateReq* request,
@@ -340,38 +361,83 @@ public:
         std::string rid = request->request_id();
         std::string uid = request->user_id();
         // 2. 从数据库获取待处理的申请事件信息
-        auto ret = _mysql_friend_apply->apply_users(uid);
+        auto res = _mysql_friend_apply->apply_users(uid);
+        std::unordered_set<std::string> apply_lists;
+            for (auto &id : res) {
+                apply_lists.insert(id);
+        }
         // 3. 批量获取申请人用户信息
+        std::unordered_map<std::string, UserInfo> user_lists;
+        auto ret = GetUserInfo(rid, apply_lists, user_lists);
+        if (ret == false) {
+                LOG_ERROR("{} - 批量获取用户信息失败!", rid);
+                return err_response(rid, "批量获取用户信息失败!");
+        }
+        // 4. 组织响应
+        response->set_request_id(rid);
+        response->set_success(true);
+        for(const auto &user_it : user_lists)
+        {
+            auto user_info = response->add_event();
+            user_info->mutable_sender()->CopyFrom(user_it.second);
+        }
+    }
+private:
+    bool GetRecentMessage(const std::string &rid, const std::string &cssid, MessageInfo &msg) {
+        auto channel = _mm_channels->choose(_user_service_name);
+        if(!channel) {
+            LOG_ERROR("{} - 获取消息存储子服务信道失败! ", rid);
+            return false;
+        }
+        MsgStorageService_Stub stub(channel.get());
+        GetRecentMsgReq req;
+        GetRecentMsgRsp rsp;
+        req.set_request_id(rid);
+        req.set_chat_session_id(cssid);
+        req.set_msg_count(1); // 我们获取最近一条即可
+        brpc::Controller cntl;
+        stub.GetRecentMsg(&cntl, &req, &rsp, nullptr);
+        if(cntl.Failed() == true) {
+            LOG_ERROR("{} - 消息子服务调用失败 - {}", rid, cntl.ErrorText());
+            return false;
+        }
+        if(rsp.success() == false) {
+            LOG_ERROR("{} - 获取会话 {} 最近消息失败 - {}", rid, cssid, rsp.errmsg());
+            return false;
+        }
+        if(rsp.msg_list_size() > 0) {
+            msg.CopyFrom(rsp.msg_list(0));
+        }
+        return true;
+    }
+    // rid -- 请求ID    uid_lists -- 好友ID列表     user_lists -- 用户信息, 通过引用传递回去
+    bool GetUserInfo(const std::string &rid, const std::unordered_set<std::string> &uid_lists, std::unordered_map<std::string, UserInfo> &user_lists) {
         auto channel = _mm_channels->choose(_user_service_name);
         if(!channel) {
             LOG_ERROR("{} - 获取用户子服务信道失败! ", rid);
-            return err_response(rid, "获取用户子服务信道失败!");
+            return false;
         }
         UserService_Stub stub(channel.get());
         GetMultiUserInfoReq req;
         GetMultiUserInfoRsp rsp;
         req.set_request_id(rid);
-        for(auto &user_id : ret) {
+        for(auto &user_id : uid_lists) {
             req.add_users_id(user_id);
         }
         brpc::Controller cntl;
         stub.GetMultiUserInfo(&cntl, &req, &rsp, nullptr);
         if(cntl.Failed() == true) {
             LOG_ERROR("{} - 用户子服务调用失败 - {}", rid, cntl.ErrorText());
-            return err_response(rid, "用户子服务调用失败!");
+            return false;
         }
-        if(response->success() == false) {
+        if(rsp.success() == false) {
             LOG_ERROR("{} - 批量获取用户信息失败 - {}", rid, rsp.errmsg());
-            return err_response(rid, "批量获取用户信息失败!");
+            return false;
         }
-        // 4. 组织响应
-        response->set_request_id(rid);
-        response->set_success(true);
-        for(const auto &user_it : rsp.users_info())
-        {
-            auto user_info = response->add_event();
-            user_info->mutable_sender()->CopyFrom(user_it.second);
+        for(const auto &it : rsp.users_info()) {
+           user_lists.insert({it.first, it.second});
         }
+        return true;
     }
 private:
     ESUser::ptr _es_user;
