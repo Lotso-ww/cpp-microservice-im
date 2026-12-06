@@ -10,6 +10,7 @@
 #include <odb/forward.hxx>
 #include <string>
 #include <sw/redis++/redis.h>
+#include <unordered_set>
 #include <vector>
 #include "channel.hpp"    // 信道管理模块封装
 #include "chat_session.hxx"
@@ -240,6 +241,49 @@ public:
             response->set_errmsg(errmsg);
             return;
         };
+        // 1. 提取请求中的关键要素：搜索关键字（可能是用户ID，可能是手机号，可能是昵称的一部分）
+        std::string rid = request->request_id();
+        std::string uid = request->user_id();
+        std::string skey = request->search_key();
+        // 2. 根据用户ID，获取用户的好友ID列表
+        auto friend_id_lists = _mysql_relation->friends(uid);
+        // 3. 从ES搜索引擎中进行用户信息搜索 -- 拿到用户ID
+        std::unordered_set<std::string> user_id_lists;
+        auto search_ret = _es_user->search(skey, friend_id_lists); // 传入好友列表是为了过滤掉已经是我的好友的
+        for(auto &it : search_ret) {
+            user_id_lists.insert(it.user_id());
+        }
+        // 4. 根据获取到的用户ID，从用户子服务进行批量用户信息获取
+        auto channel = _mm_channels->choose(_user_service_name);
+        if(!channel) {
+            LOG_ERROR("{} - 获取用户子服务信道失败! ", rid);
+            return err_response(rid, "获取用户子服务信道失败!");
+        }
+        UserService_Stub stub(channel.get());
+        GetMultiUserInfoReq req;
+        GetMultiUserInfoRsp rsp;
+        req.set_request_id(rid);
+        for(auto &user_id : user_id_lists) {
+            req.add_users_id(user_id);
+        }
+        brpc::Controller cntl;
+        stub.GetMultiUserInfo(&cntl, &req, &rsp, nullptr);
+        if(cntl.Failed() == true) {
+            LOG_ERROR("{} - 用户子服务调用失败 - {}", rid, cntl.ErrorText());
+            return err_response(rid, "用户子服务调用失败!");
+        }
+        if(response->success() == false) {
+            LOG_ERROR("{} - 批量获取用户信息失败 - {}", rid, rsp.errmsg());
+            return err_response(rid, "批量获取用户信息失败!");
+        }
+        // 5. 组织响应
+        response->set_request_id(rid);
+        response->set_success(true);
+        for(const auto &user_it : rsp.users_info())
+        {
+            auto user_info = response->add_user_info();
+            user_info->CopyFrom(user_it.second);
+        }
     }
   virtual void GetChatSessionList(::google::protobuf::RpcController* controller,
                        const ::lotso_im::GetChatSessionListReq* request,
@@ -252,7 +296,7 @@ public:
             response->set_success(false);
             response->set_errmsg(errmsg);
             return;
-        }; 
+        };
     }
   virtual void ChatSessionCreate(::google::protobuf::RpcController* controller,
                        const ::lotso_im::ChatSessionCreateReq* request,
@@ -292,6 +336,42 @@ public:
             response->set_errmsg(errmsg);
             return;
         };
+        // 1. 提取关键要素：当前用户ID
+        std::string rid = request->request_id();
+        std::string uid = request->user_id();
+        // 2. 从数据库获取待处理的申请事件信息
+        auto ret = _mysql_friend_apply->apply_users(uid);
+        // 3. 批量获取申请人用户信息
+        auto channel = _mm_channels->choose(_user_service_name);
+        if(!channel) {
+            LOG_ERROR("{} - 获取用户子服务信道失败! ", rid);
+            return err_response(rid, "获取用户子服务信道失败!");
+        }
+        UserService_Stub stub(channel.get());
+        GetMultiUserInfoReq req;
+        GetMultiUserInfoRsp rsp;
+        req.set_request_id(rid);
+        for(auto &user_id : ret) {
+            req.add_users_id(user_id);
+        }
+        brpc::Controller cntl;
+        stub.GetMultiUserInfo(&cntl, &req, &rsp, nullptr);
+        if(cntl.Failed() == true) {
+            LOG_ERROR("{} - 用户子服务调用失败 - {}", rid, cntl.ErrorText());
+            return err_response(rid, "用户子服务调用失败!");
+        }
+        if(response->success() == false) {
+            LOG_ERROR("{} - 批量获取用户信息失败 - {}", rid, rsp.errmsg());
+            return err_response(rid, "批量获取用户信息失败!");
+        }
+        // 4. 组织响应
+        response->set_request_id(rid);
+        response->set_success(true);
+        for(const auto &user_it : rsp.users_info())
+        {
+            auto user_info = response->add_event();
+            user_info->mutable_sender()->CopyFrom(user_it.second);
+        }
     }
 private:
     ESUser::ptr _es_user;
