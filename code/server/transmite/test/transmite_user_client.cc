@@ -66,13 +66,13 @@ int main(int argc, char *argv[])
     // reg_user("小猪佩奇", "123456");
     // reg_user("小猪乔治", "123456");
     // std::string uid1, uid2;
-    // std::cout << "输入佩奇用户ID：";
+    // std::cout << "输入佩奇用户ID: ";
     // std::fflush(stdout);
     // std::cin >> uid1;
-    // std::cout << "输入乔治用户ID：";
+    // std::cout << "输入乔治用户ID: ";
     // std::fflush(stdout);
     // std::cin >> uid2;
-    set_user_avatar("cdf3-5fb374c3-0000", "猪爸爸头像数据");
-    set_user_avatar("0d34-1355e6bc-0000", "猪妈妈头像数据");
+    set_user_avatar("7249-8d8737b0-0000", "小猪佩奇头像数据");
+    set_user_avatar("dac2-837d691c-0001 ", "小猪乔治头像数据");
     return 0;
 }
