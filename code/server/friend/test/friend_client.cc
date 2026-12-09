@@ -10,6 +10,7 @@
 #include <iostream>
 #include <string>
 #include <thread>
+#include <vector>
 
 DEFINE_bool(run_mode, false, "程序的运行模式, false-调试； true-发布；");
 DEFINE_string(log_file, "", "发布模式下，用于指定日志的输出文件");
@@ -86,6 +87,121 @@ void proces_apply_test(const std::string &uid, const std::string &aid, bool agre
         std::cout << rsp.new_session_id() << std::endl;
     }
 }
+void search_test(const std::string &uid, const std::string &skey)
+{
+    auto channel = sm->choose(FLAGS_friend_service);
+    if(!channel)
+    {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        return ;
+    }
+    lotso_im::FriendService_Stub stub(channel.get());
+    lotso_im::FriendSearchReq req;
+    lotso_im::FriendSearchRsp rsp;
+    req.set_request_id(lotso_im::uuid());
+    req.set_user_id(uid);
+    req.set_search_key(skey);
+    brpc::Controller cntl ;
+    stub.FriendSearch(&cntl, &req, &rsp, nullptr); 
+    ASSERT_FALSE(cntl.Failed());
+    ASSERT_TRUE(rsp.success());
+    for(int i = 0; i < rsp.user_info_size(); i++) {
+        std::cout << "--------------------------------" << std::endl;
+        std::cout << rsp.user_info(i).user_id() << std::endl;
+        std::cout << rsp.user_info(i).nickname() << std::endl;
+        std::cout << rsp.user_info(i).avatar() << std::endl;
+    }
+}
+void friend_list_test(const std::string &uid)
+{
+    auto channel = sm->choose(FLAGS_friend_service);
+    if(!channel)
+    {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        return ;
+    }
+    lotso_im::FriendService_Stub stub(channel.get());
+    lotso_im::GetFriendListReq req;
+    lotso_im::GetFriendListRsp rsp;
+    req.set_request_id(lotso_im::uuid());
+    req.set_user_id(uid);
+    brpc::Controller cntl ;
+    stub.GetFriendList(&cntl, &req, &rsp, nullptr); 
+    ASSERT_FALSE(cntl.Failed());
+    ASSERT_TRUE(rsp.success());
+    for(int i = 0; i < rsp.friend_list_size(); i++) {
+        std::cout << "--------------------------------" << std::endl;
+        std::cout << rsp.friend_list(i).user_id() << std::endl;
+        std::cout << rsp.friend_list(i).nickname() << std::endl;
+        std::cout << rsp.friend_list(i).avatar() << std::endl;
+    }
+}
+void remove_test(const std::string &uid, const std::string &pid)
+{
+    auto channel = sm->choose(FLAGS_friend_service);
+    if(!channel)
+    {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        return ;
+    }
+    lotso_im::FriendService_Stub stub(channel.get());
+    lotso_im::FriendRemoveReq req;
+    lotso_im::FriendRemoveRsp rsp;
+    req.set_request_id(lotso_im::uuid());
+    req.set_user_id(uid);
+    req.set_peer_id(pid);
+    brpc::Controller cntl ;
+    stub.FriendRemove(&cntl, &req, &rsp, nullptr); 
+    ASSERT_FALSE(cntl.Failed());
+    ASSERT_TRUE(rsp.success());
+}
+void create_session_test(const std::string &uid, const std::vector<std::string> &uidlist)
+{
+    auto channel = sm->choose(FLAGS_friend_service);
+    if(!channel)
+    {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        return ;
+    }
+    lotso_im::FriendService_Stub stub(channel.get());
+    lotso_im::ChatSessionCreateReq req;
+    lotso_im::ChatSessionCreateRsp rsp;
+    req.set_request_id(lotso_im::uuid());
+    req.set_user_id(uid);
+    req.set_chat_session_name("快乐一家人");
+    for(auto &id : uidlist) {
+        req.add_member_id_list(id);
+    }
+    brpc::Controller cntl ;
+    stub.ChatSessionCreate(&cntl, &req, &rsp, nullptr); 
+    ASSERT_FALSE(cntl.Failed());
+    ASSERT_TRUE(rsp.success());
+}
+void cssmember_test(const std::string &uid, const std::string &cssid)
+{
+    auto channel = sm->choose(FLAGS_friend_service);
+    if(!channel)
+    {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        return ;
+    }
+    lotso_im::FriendService_Stub stub(channel.get());
+    lotso_im::GetChatSessionMemberReq req;
+    lotso_im::GetChatSessionMemberRsp rsp;
+    req.set_request_id(lotso_im::uuid());
+    req.set_user_id(uid);
+    req.set_chat_session_id(cssid);
+    brpc::Controller cntl ;
+    stub.GetChatSessionMember(&cntl, &req, &rsp, nullptr); 
+    ASSERT_FALSE(cntl.Failed());
+    ASSERT_TRUE(rsp.success());
+    for(int i = 0; i < rsp.member_info_list_size(); i++) {
+        std::cout << "--------------------------------" << std::endl;
+        std::cout << rsp.member_info_list(i).user_id() << std::endl;
+        std::cout << rsp.member_info_list(i).nickname() << std::endl;
+        std::cout << rsp.member_info_list(i).avatar() << std::endl;
+    }
+}
 int main(int argc, char* argv[])
 {
     google::ParseCommandLineFlags(&argc, &argv, true);
@@ -103,8 +219,28 @@ int main(int argc, char* argv[])
     // apply_test("7249-8d8737b0-0000", "0d34-1355e6bc-0000");
     // apply_test("dac2-837d691c-0001", "0d34-1355e6bc-0000");
     // get_apply_list("0d34-1355e6bc-0000");
-    proces_apply_test("0d34-1355e6bc-0000", "cdf3-5fb374c3-0000", true);
-    proces_apply_test("0d34-1355e6bc-0000", "7249-8d8737b0-0000", false);
-    proces_apply_test("0d34-1355e6bc-0000", "dac2-837d691c-0001", true);
+    // proces_apply_test("0d34-1355e6bc-0000", "cdf3-5fb374c3-0000", true);
+    // proces_apply_test("0d34-1355e6bc-0000", "7249-8d8737b0-0000", false);
+    // proces_apply_test("0d34-1355e6bc-0000", "dac2-837d691c-0001", true);
+    // search_test("0d34-1355e6bc-0000", "猪"); // 结果: 小猪佩奇
+    // search_test("cdf3-5fb374c3-0000", "猪"); // 结果: 小猪佩奇, 小猪乔治
+    // search_test("dac2-837d691c-0001", "猪"); // 结果:  小猪佩奇, 猪爸爸
+    // search_test("7249-8d8737b0-0000", "乔治"); // 结果: 小猪乔治
+    // search_test("7249-8d8737b0-0000", "猪"); // 结果: 小猪乔治, 猪爸爸, 亲爱的猪妈妈
+    // std::cout << "*********************************" << std::endl;
+    // friend_list_test("0d34-1355e6bc-0000");
+    // std::cout << "+++++++++++++++++++++++++++++++++" << std::endl;
+    // friend_list_test("cdf3-5fb374c3-0000" );
+    // remove_test("0d34-1355e6bc-0000", "dac2-837d691c-0001");
+    // std::vector<std::string> uidlist = {
+    //     "cdf3-5fb374c3-0000",
+    //     "7249-8d8737b0-0000",
+    //     "dac2-837d691c-0001",
+    //     "0d34-1355e6bc-0000"
+    // };
+    // create_session_test("cdf3-5fb374c3-0000", uidlist);
+    cssmember_test("cdf3-5fb374c3-0000", "a14b-ecafa6f4-0000");
+    std::cout << "+++++++++++++++++++++++++++++++++" << std::endl;
+    cssmember_test("0d34-1355e6bc-0000", "a14b-ecafa6f4-0000");
     return 0;
 }

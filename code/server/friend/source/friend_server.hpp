@@ -240,6 +240,7 @@ public:
         auto friend_id_lists = _mysql_relation->friends(uid);
         // 3. 从ES搜索引擎中进行用户信息搜索 -- 拿到用户ID
         std::unordered_set<std::string> user_id_lists;
+        friend_id_lists.push_back(uid); // 把自己也过滤掉
         auto search_ret = _es_user->search(skey, friend_id_lists); // 传入好友列表是为了过滤掉已经是我的好友的
         for(auto &it : search_ret) {
             user_id_lists.insert(it.user_id());
