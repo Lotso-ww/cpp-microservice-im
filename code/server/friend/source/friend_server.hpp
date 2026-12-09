@@ -170,17 +170,18 @@ public:
             return;
         };
         // 1. 提取请求中的关键要素：申请人用户ID；被申请人用户ID；处理结果；事件ID
+        // 在后续的使用中, 要格外注意 aid 和 uid 作为参数传入的使用顺序
         std::string rid = request->request_id();
         std::string aid = request->apply_user_id(); // 申请人
         std::string uid = request->user_id(); // 被申请人
         bool agree = request->agree();
-        // 2. 判断有没有该申请事件
+        // 2. 判断有没有该申请事件 -- 注意参数传入的顺序
         bool ret = _mysql_friend_apply->exists(aid, uid);
         if(ret == false) {
             LOG_ERROR("{} - 没有找到{}-{}对应的好友申请事件!", rid, aid, uid);
             return err_response(rid, "没有找到对应的好友申请事件!");
         }
-        // 3. 如果有：可以处理 -- 删除申请事件 -- 事件已经处理完毕
+        // 3. 如果有：可以处理 -- 删除申请事件(注意参数传入的顺序) -- 事件已经处理完毕
        ret = _mysql_friend_apply->remove(aid, uid);
         if(ret == false) {
             LOG_ERROR("{} - 从数据库删除申请事件{}-{} 失败!", rid, aid, uid);
@@ -577,11 +578,6 @@ public:
         if(!_mysql_client)
         {
             LOG_ERROR("还未初始化MySQL数据库模块! ");
-            abort();
-        }
-        if(!_redis_client)
-        {
-            LOG_ERROR("还未初始化Redis数据库模块! ");
             abort();
         }
         if(!_mm_channels)

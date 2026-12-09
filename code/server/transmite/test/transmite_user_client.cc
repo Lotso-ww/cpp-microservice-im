@@ -73,6 +73,6 @@ int main(int argc, char *argv[])
     // std::fflush(stdout);
     // std::cin >> uid2;
     set_user_avatar("7249-8d8737b0-0000", "小猪佩奇头像数据");
-    set_user_avatar("dac2-837d691c-0001 ", "小猪乔治头像数据");
+    set_user_avatar("dac2-837d691c-0001", "小猪乔治头像数据");
     return 0;
 }
