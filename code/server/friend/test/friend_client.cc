@@ -202,6 +202,41 @@ void cssmember_test(const std::string &uid, const std::string &cssid)
         std::cout << rsp.member_info_list(i).avatar() << std::endl;
     }
 }
+void csslist_test(const std::string &uid)
+{
+    auto channel = sm->choose(FLAGS_friend_service);
+    if(!channel)
+    {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        return ;
+    }
+    lotso_im::FriendService_Stub stub(channel.get());
+    lotso_im::GetChatSessionListReq req;
+    lotso_im::GetChatSessionListRsp rsp;
+    req.set_request_id(lotso_im::uuid());
+    req.set_user_id(uid);
+    brpc::Controller cntl ;
+    stub.GetChatSessionList(&cntl, &req, &rsp, nullptr); 
+    ASSERT_FALSE(cntl.Failed());
+    ASSERT_TRUE(rsp.success());
+    for(int i = 0; i < rsp.chat_session_info_list_size(); i++) {
+        std::cout << "--------------------------------" << std::endl;
+        std::cout << "-----会话信息-----" << std::endl;
+        std::cout << rsp.chat_session_info_list(i).single_chat_friend_id() << std::endl;
+        std::cout << rsp.chat_session_info_list(i).chat_session_id()<< std::endl;
+        std::cout << rsp.chat_session_info_list(i).chat_session_name() << std::endl;
+        std::cout << rsp.chat_session_info_list(i).avatar() << std::endl;
+        std::cout << "-----消息内容-----" << std::endl;
+        std::cout << rsp.chat_session_info_list(i).prev_message().message_id() << std::endl;
+        std::cout << rsp.chat_session_info_list(i).prev_message().chat_session_id() << std::endl;
+        std::cout << rsp.chat_session_info_list(i).prev_message().timestamp() << std::endl;
+        std::cout << rsp.chat_session_info_list(i).prev_message().sender().user_id() << std::endl;
+        std::cout << rsp.chat_session_info_list(i).prev_message().sender().nickname() << std::endl;
+        std::cout << rsp.chat_session_info_list(i).prev_message().sender().avatar() << std::endl;
+        std::cout << rsp.chat_session_info_list(i).prev_message().message().file_message().file_name() << std::endl;
+        std::cout << rsp.chat_session_info_list(i).prev_message().message().file_message().file_contents() << std::endl;
+    }
+}
 int main(int argc, char* argv[])
 {
     google::ParseCommandLineFlags(&argc, &argv, true);
@@ -239,8 +274,9 @@ int main(int argc, char* argv[])
     //     "0d34-1355e6bc-0000"
     // };
     // create_session_test("cdf3-5fb374c3-0000", uidlist);
-    cssmember_test("cdf3-5fb374c3-0000", "a14b-ecafa6f4-0000");
-    std::cout << "+++++++++++++++++++++++++++++++++" << std::endl;
-    cssmember_test("0d34-1355e6bc-0000", "a14b-ecafa6f4-0000");
+    // cssmember_test("cdf3-5fb374c3-0000", "a14b-ecafa6f4-0000");
+    // std::cout << "+++++++++++++++++++++++++++++++++" << std::endl;
+    // cssmember_test("0d34-1355e6bc-0000", "a14b-ecafa6f4-0000");
+    csslist_test("0d34-1355e6bc-0000");
     return 0;
 }

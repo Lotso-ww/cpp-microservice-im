@@ -190,11 +190,12 @@ int main(int argc, char* argv[])
     // 构造服务发现对象
     lotso_im::Discovery::ptr dclient = std::make_shared<lotso_im::Discovery>(FLAGS_etcd_host, FLAGS_base_service, put_cb, del_cb);
 
-    string_message("cdf3-5fb374c3-0000", "会话1", "吃饭了吗？");
-    string_message("0d34-1355e6bc-0000", "会话1", "吃的盖浇饭！！");
-    image_message("cdf3-5fb374c3-0000", "会话1", "可爱表情图片数据");
-    speech_message("cdf3-5fb374c3-0000", "会话1", "动听猪叫声数据");
-    file_message("cdf3-5fb374c3-0000", "会话1", "猪爸爸的文件名称", "猪爸爸的文件数据");
+    // string_message("cdf3-5fb374c3-0000", "会话1", "吃饭了吗？");
+    // string_message("0d34-1355e6bc-0000", "会话1", "吃的盖浇饭！！");
+    // image_message("cdf3-5fb374c3-0000", "会话1", "可爱表情图片数据");
+    // speech_message("cdf3-5fb374c3-0000", "会话1", "动听猪叫声数据");
+    // file_message("cdf3-5fb374c3-0000", "会话1", "猪爸爸的文件名称", "猪爸爸的文件数据");
+    file_message("cdf3-5fb374c3-0000", "aff0-5b2b4d3e-0000", "猪爸爸的文件名称", "猪爸爸的文件数据");
     return 0;
 }
 

@@ -341,7 +341,7 @@ public:
         std::string cssname = request->chat_session_name();
         // 2. 生成会话ID，向数据库添加会话信息，添加会话成员信息
         std::string cssid = uuid();
-        ChatSession cs(cssid, "", ChatSessionType::GROUP);
+        ChatSession cs(cssid, cssname, ChatSessionType::GROUP);
         auto ret = _mysql_chat_session->insert(cs);
         if(ret == false) {
             LOG_ERROR("{} - 向数据库新增群聊会话信息 - {} 失败!", rid, cssid);
@@ -441,7 +441,7 @@ public:
     }
 private:
     bool GetRecentMessage(const std::string &rid, const std::string &cssid, MessageInfo &msg) {
-        auto channel = _mm_channels->choose(_user_service_name);
+        auto channel = _mm_channels->choose(_message_service_name);
         if(!channel) {
             LOG_ERROR("{} - 获取消息存储子服务信道失败! ", rid);
             return false;
