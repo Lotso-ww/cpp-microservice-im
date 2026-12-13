@@ -12,7 +12,7 @@
 #include <websocketpp/logger/levels.hpp>
 #include <websocketpp/server.hpp>
 
-namespace losto_im {
+namespace lotso_im {
 // 定义 server 类型 -- 长连接的类型 server_t::connection_ptr
 typedef websocketpp::server<websocketpp::config::asio> server_t;
 class Connection {

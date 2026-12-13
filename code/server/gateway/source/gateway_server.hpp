@@ -1,0 +1,213 @@
+#include "data_redis.hpp"      // redis数据管理客户端封装
+#include "etcd.hpp"     // 服务注册模块封装
+#include "logger.hpp"   // 日志模块封装
+#include "channel.hpp"  // 信道管理模块封装
+#include "connection.hpp" // 长连接管理模块封装
+
+#include "user.pb.h"  // protobuf框架代码
+#include "base.pb.h"  // protobuf框架代码
+#include "file.pb.h"  // protobuf框架代码
+#include "friend.pb.h"  // protobuf框架代码
+#include "gateway.pb.h"  // protobuf框架代码
+#include "message.pb.h"  // protobuf框架代码
+#include "speech.pb.h"  // protobuf框架代码
+#include "transmite.pb.h"  // protobuf框架代码
+#include "notify.pb.h"
+
+#include "httplib.h"
+#include <thread>
+
+namespace lotso_im {
+    #define GET_PHONE_VERIFY_CODE   "/service/user/get_phone_verify_code"
+    #define USERNAME_REGISTER       "/service/user/username_register"
+    #define USERNAME_LOGIN          "/service/user/username_login"
+    #define PHONE_REGISTER          "/service/user/phone_register"
+    #define PHONE_LOGIN             "/service/user/phone_login"
+    #define GET_USERINFO            "/service/user/get_user_info"
+    #define SET_USER_AVATAR         "/service/user/set_avatar"
+    #define SET_USER_NICKNAME       "/service/user/set_nickname"
+    #define SET_USER_DESC           "/service/user/set_description"
+    #define SET_USER_PHONE          "/service/user/set_phone"
+    #define FRIEND_GET_LIST         "/service/friend/get_friend_list"
+    #define FRIEND_APPLY            "/service/friend/add_friend_apply"
+    #define FRIEND_APPLY_PROCESS    "/service/friend/add_friend_process"
+    #define FRIEND_REMOVE           "/service/friend/remove_friend"
+    #define FRIEND_SEARCH           "/service/friend/search_friend"
+    #define FRIEND_GET_PENDING_EV   "/service/friend/get_pending_friend_events"
+    #define CSS_GET_LIST            "/service/friend/get_chat_session_list"
+    #define CSS_CREATE              "/service/friend/create_chat_session"
+    #define CSS_GET_MEMBER          "/service/friend/get_chat_session_member"
+    #define MSG_GET_RANGE           "/service/message_storage/get_history"
+    #define MSG_GET_RECENT          "/service/message_storage/get_recent"
+    #define MSG_KEY_SEARCH          "/service/message_storage/search_history"
+    #define NEW_MESSAGE             "/service/message_transmit/new_message"
+    #define FILE_GET_SINGLE         "/service/file/get_single_file"
+    #define FILE_GET_MULTI          "/service/file/get_multi_file"
+    #define FILE_PUT_SINGLE         "/service/file/put_single_file"
+    #define FILE_PUT_MULTI          "/service/file/put_multi_file"
+    #define SPEECH_RECOGNITION      "/service/speech/recognition"
+    class GatewayServer{
+    public:
+        using ptr = std::shared_ptr<GatewayServer>;
+        GatewayServer(int websocket_port, int http_port, const std::shared_ptr<sw::redis::Redis> &redis_client,
+        const ServiceManager::ptr &channels, const Discovery::ptr &service_discoverer, const std::string user_service_name,
+        const std::string file_service_name, const std::string speech_service_name, const std::string message_service_name,
+        const std::string transmite_service_name, const std::string friend_service_name)
+            : _redis_session(std::make_shared<Session>(redis_client)), _redis_status(std::make_shared<Status>(redis_client))
+            , _mm_channels(channels)
+            , _service_discoverer(service_discoverer)
+            , _user_service_name(user_service_name)
+            , _file_service_name(file_service_name)
+            , _speech_service_name(speech_service_name)
+            , _message_service_name(message_service_name)
+            , _transmite_service_name(transmite_service_name)
+            , _friend_service_name(friend_service_name)
+            , _connections(std::make_shared<Connection>()) 
+        {
+            _ws_server.set_access_channels(websocketpp::log::alevel::none);
+            _ws_server.init_asio();
+            _ws_server.set_open_handler(std::bind(&GatewayServer::onOpen, this, std::placeholders::_1));
+            _ws_server.set_close_handler(std::bind(&GatewayServer::onClose, this, std::placeholders::_1));
+            auto wscb = std::bind(&GatewayServer::onMessage, this, std::placeholders::_1, std::placeholders::_2);
+            _ws_server.set_message_handler(wscb);
+            _ws_server.set_reuse_addr(true);
+            _ws_server.listen(9090);
+            _ws_server.start_accept();
+            // _http_server.Post(GET_PHONE_VERIFY_CODE  , (httplib::Server::Handler)std::bind(&GatewayServer::GetPhoneVerifyCode         , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(USERNAME_REGISTER      , (httplib::Server::Handler)std::bind(&GatewayServer::UserRegister               , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(USERNAME_LOGIN         , (httplib::Server::Handler)std::bind(&GatewayServer::UserLogin                  , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(PHONE_REGISTER         , (httplib::Server::Handler)std::bind(&GatewayServer::PhoneRegister              , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(PHONE_LOGIN            , (httplib::Server::Handler)std::bind(&GatewayServer::PhoneLogin                 , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(GET_USERINFO           , (httplib::Server::Handler)std::bind(&GatewayServer::GetUserInfo                , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(SET_USER_AVATAR        , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserAvatar              , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(SET_USER_NICKNAME      , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserNickname            , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(SET_USER_DESC          , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserDescription         , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(SET_USER_PHONE         , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserPhoneNumber         , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(FRIEND_GET_LIST        , (httplib::Server::Handler)std::bind(&GatewayServer::GetFriendList              , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(FRIEND_APPLY           , (httplib::Server::Handler)std::bind(&GatewayServer::FriendAdd                  , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(FRIEND_APPLY_PROCESS   , (httplib::Server::Handler)std::bind(&GatewayServer::FriendAddProcess           , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(FRIEND_REMOVE          , (httplib::Server::Handler)std::bind(&GatewayServer::FriendRemove               , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(FRIEND_SEARCH          , (httplib::Server::Handler)std::bind(&GatewayServer::FriendSearch               , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(FRIEND_GET_PENDING_EV  , (httplib::Server::Handler)std::bind(&GatewayServer::GetPendingFriendEventList  , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(CSS_GET_LIST           , (httplib::Server::Handler)std::bind(&GatewayServer::GetChatSessionList         , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(CSS_CREATE             , (httplib::Server::Handler)std::bind(&GatewayServer::ChatSessionCreate          , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(CSS_GET_MEMBER         , (httplib::Server::Handler)std::bind(&GatewayServer::GetChatSessionMember       , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(MSG_GET_RANGE          , (httplib::Server::Handler)std::bind(&GatewayServer::GetHistoryMsg              , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(MSG_GET_RECENT         , (httplib::Server::Handler)std::bind(&GatewayServer::GetRecentMsg               , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(MSG_KEY_SEARCH         , (httplib::Server::Handler)std::bind(&GatewayServer::MsgSearch                  , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(NEW_MESSAGE            , (httplib::Server::Handler)std::bind(&GatewayServer::NewMessage                 , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(FILE_GET_SINGLE        , (httplib::Server::Handler)std::bind(&GatewayServer::GetSingleFile              , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(FILE_GET_MULTI         , (httplib::Server::Handler)std::bind(&GatewayServer::GetMultiFile               , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(FILE_PUT_SINGLE        , (httplib::Server::Handler)std::bind(&GatewayServer::PutSingleFile              , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(FILE_PUT_MULTI         , (httplib::Server::Handler)std::bind(&GatewayServer::PutMultiFile               , this, std::placeholders::_1, std::placeholders::_2));
+            // _http_server.Post(SPEECH_RECOGNITION     , (httplib::Server::Handler)std::bind(&GatewayServer::SpeechRecognition          , this, std::placeholders::_1, std::placeholders::_2));
+            _http_thread = std::thread([this, http_port](){
+                _http_server.listen("0.0.0.0", http_port);
+            });
+            _http_thread.detach();
+        }
+        void start() {
+            _ws_server.run();
+        }
+    private:
+        void onOpen(websocketpp::connection_hdl hdl)
+        {
+            std::cout << "websocket长连接建立成功!" << std::endl;
+        }
+        void onClose(websocketpp::connection_hdl hdl)
+        {
+            std::cout << "websocket长连接断开!" << std::endl;
+        }
+        void onMessage(websocketpp::connection_hdl hdl, server_t::message_ptr msg)
+        {
+            auto conn = _ws_server.get_con_from_hdl(hdl);
+        }
+    private:
+        Session::ptr _redis_session;
+        Status::ptr _redis_status;
+
+        std::string _user_service_name;
+        std::string _file_service_name;
+        std::string _speech_service_name;
+        std::string _message_service_name;
+        std::string _transmite_service_name;
+        std::string _friend_service_name;
+        ServiceManager::ptr _mm_channels;
+        Discovery::ptr _service_discoverer;
+
+        Connection::ptr _connections;
+
+        server_t _ws_server; 
+        httplib::Server _http_server;
+        std::thread _http_thread;
+    };
+    class GatewayServerBuilder{
+        public: 
+            // 构成redis管理对象
+            void make_redis_object(const std::string &host, int port, int db, int conn_pool_count)
+            {
+                _redis_client = RedisClientFactory::create(host, port, db, conn_pool_count);
+            }
+            // 构造服务发现客户端对象
+            void make_discovery_object(const std::string &reg_host, const std::string &base_service_name, const std::string &file_service_name,
+                                       const std::string &speech_service_name, const std::string &message_service_name, const std::string &friend_service_name,
+                                       const std::string &user_service_name, const std::string &transmite_service_name)
+            {
+                _file_service_name      = file_service_name;
+                _speech_service_name    = speech_service_name;
+                _message_service_name   = message_service_name;
+                _friend_service_name    = friend_service_name;
+                _user_service_name      = user_service_name;
+                _transmite_service_name = transmite_service_name;
+                _mm_channels = std::make_shared<ServiceManager>();
+                _mm_channels = std::make_shared<ServiceManager>();
+                _mm_channels->declared(file_service_name);
+                _mm_channels->declared(speech_service_name);
+                _mm_channels->declared(message_service_name);
+                _mm_channels->declared(friend_service_name);
+                _mm_channels->declared(user_service_name);
+                _mm_channels->declared(transmite_service_name);
+                auto put_cb = std::bind(&ServiceManager::onServiceOnline, _mm_channels.get(), std::placeholders::_1, std::placeholders::_2);
+                auto del_cb = std::bind(&ServiceManager::onServiceOffline, _mm_channels.get(), std::placeholders::_1, std::placeholders::_2);
+                _service_discover = std::make_shared<Discovery>(reg_host, base_service_name, put_cb, del_cb);
+            }
+            void make_server_object(int websocket_port, int http_port) {
+                _websocket_port = websocket_port;
+                _http_port = http_port;
+            }
+            GatewayServer::ptr build()
+            {
+                if (!_redis_client) {
+                    LOG_ERROR("还未初始化Redis客户端模块！");
+                    abort();
+                }
+                if (!_service_discover) {
+                    LOG_ERROR("还未初始化服务发现模块！");
+                    abort();
+                }
+                if (!_mm_channels) {
+                    LOG_ERROR("还未初始化信道管理模块！");
+                    abort();
+                }
+                GatewayServer::ptr server = std::make_shared<GatewayServer>(
+                    _websocket_port, _http_port, _redis_client, _mm_channels, 
+                    _service_discover, _user_service_name, _file_service_name,
+                    _speech_service_name, _message_service_name, 
+                    _transmite_service_name, _friend_service_name);
+                return server;
+            }
+        private:
+            int _websocket_port;
+            int _http_port;
+            std::shared_ptr<sw::redis::Redis> _redis_client;
+            ServiceManager::ptr _mm_channels;
+            Discovery::ptr _service_discover;
+
+            std::string _file_service_name;
+            std::string _speech_service_name;
+            std::string _message_service_name;
+            std::string _friend_service_name;
+            std::string _user_service_name;
+            std::string _transmite_service_name;
+    };
+}
