@@ -16,6 +16,7 @@
 
 #include "httplib.h"
 #include <thread>
+#include <websocketpp/close.hpp>
 
 namespace lotso_im {
     #define GET_PHONE_VERIFY_CODE   "/service/user/get_phone_verify_code"
@@ -116,11 +117,48 @@ namespace lotso_im {
         }
         void onClose(websocketpp::connection_hdl hdl)
         {
-            std::cout << "websocket长连接断开!" << std::endl;
+            // 长连接断开时做的清理工作
+            // 1. 通过连接对象，获取对应的用户ID与登录会话ID
+            auto conn = _ws_server.get_con_from_hdl(hdl);
+            std::string uid, ssid;
+            bool ret = _connections->client(conn, uid, ssid);
+            if(ret == false) {
+                LOG_WARN("长连接断开, 未找到长连接对应的客户端信息! ");
+                return;
+            }
+            // 2. 移除登录会话信息
+            _redis_session->remove(ssid);
+            // 3. 移除登录状态信息
+            _redis_status->remove(uid);
+            // 4. 移除长连接管理数据
+            _connections->remove(conn);
+            LOG_DEBUG("{}-{}-{} 长连接断开, 清理缓存数据! ", ssid, uid, static_cast<void *>(conn.get()));
         }
         void onMessage(websocketpp::connection_hdl hdl, server_t::message_ptr msg)
         {
+            // 收到第一条消息后，根据消息中的会话ID进行身份识别，将客户端长连接添加管理
+            // 1. 取出长连接对应的连接对象
             auto conn = _ws_server.get_con_from_hdl(hdl);
+            // 2. 针对消息内容进行反序列化 -- ClientAuthenticationReq -- 提取登录会话ID
+            ClientAuthenticationReq request;
+            bool ret = request.ParseFromString(msg->get_payload());
+            if(ret == false) {
+                LOG_ERROR("长连接身份识别失败: 正文反序列化失败! ");
+                _ws_server.close(hdl, websocketpp::close::status::unsupported_data, "正文反序列化失败! ");
+                return;
+            }
+            // 3. 在会话信息缓存中，查找会话信息
+            std::string ssid = request.session_id();
+            auto uid = _redis_session->uid(ssid);
+            // 4. 会话信息不存在则关闭连接
+            if(!uid) {
+                LOG_ERROR("长连接身份识别失败: 未找到会话信息 {}! ", ssid);
+                _ws_server.close(hdl, websocketpp::close::status::unsupported_data, "未找到会话信息! ");
+                return;
+            }
+            // 5. 会话信息存在，则添加长连接管理
+            _connections->insert(conn, *uid, ssid);
+            LOG_DEBUG("新增长连接管理: {}-{}-{}", ssid, *uid, static_cast<void *>(conn.get()));
         }
     private:
         Session::ptr _redis_session;
