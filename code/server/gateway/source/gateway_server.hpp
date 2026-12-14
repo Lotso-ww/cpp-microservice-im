@@ -19,6 +19,9 @@
 #include <websocketpp/close.hpp>
 
 namespace lotso_im {
+    // ======================== 正文类型 ================================//
+    #define CONTENT_TYPE_PROTOBUF  "application/x-protobuf"
+    // ======================== 接口路径 ================================//
     #define GET_PHONE_VERIFY_CODE   "/service/user/get_phone_verify_code"
     #define USERNAME_REGISTER       "/service/user/username_register"
     #define USERNAME_LOGIN          "/service/user/username_login"
@@ -74,34 +77,34 @@ namespace lotso_im {
             _ws_server.set_reuse_addr(true);
             _ws_server.listen(9090);
             _ws_server.start_accept();
-            // _http_server.Post(GET_PHONE_VERIFY_CODE  , (httplib::Server::Handler)std::bind(&GatewayServer::GetPhoneVerifyCode         , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(USERNAME_REGISTER      , (httplib::Server::Handler)std::bind(&GatewayServer::UserRegister               , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(USERNAME_LOGIN         , (httplib::Server::Handler)std::bind(&GatewayServer::UserLogin                  , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(PHONE_REGISTER         , (httplib::Server::Handler)std::bind(&GatewayServer::PhoneRegister              , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(PHONE_LOGIN            , (httplib::Server::Handler)std::bind(&GatewayServer::PhoneLogin                 , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(GET_USERINFO           , (httplib::Server::Handler)std::bind(&GatewayServer::GetUserInfo                , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(SET_USER_AVATAR        , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserAvatar              , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(SET_USER_NICKNAME      , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserNickname            , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(SET_USER_DESC          , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserDescription         , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(SET_USER_PHONE         , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserPhoneNumber         , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(FRIEND_GET_LIST        , (httplib::Server::Handler)std::bind(&GatewayServer::GetFriendList              , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(FRIEND_APPLY           , (httplib::Server::Handler)std::bind(&GatewayServer::FriendAdd                  , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(FRIEND_APPLY_PROCESS   , (httplib::Server::Handler)std::bind(&GatewayServer::FriendAddProcess           , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(FRIEND_REMOVE          , (httplib::Server::Handler)std::bind(&GatewayServer::FriendRemove               , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(FRIEND_SEARCH          , (httplib::Server::Handler)std::bind(&GatewayServer::FriendSearch               , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(FRIEND_GET_PENDING_EV  , (httplib::Server::Handler)std::bind(&GatewayServer::GetPendingFriendEventList  , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(CSS_GET_LIST           , (httplib::Server::Handler)std::bind(&GatewayServer::GetChatSessionList         , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(CSS_CREATE             , (httplib::Server::Handler)std::bind(&GatewayServer::ChatSessionCreate          , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(CSS_GET_MEMBER         , (httplib::Server::Handler)std::bind(&GatewayServer::GetChatSessionMember       , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(MSG_GET_RANGE          , (httplib::Server::Handler)std::bind(&GatewayServer::GetHistoryMsg              , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(MSG_GET_RECENT         , (httplib::Server::Handler)std::bind(&GatewayServer::GetRecentMsg               , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(MSG_KEY_SEARCH         , (httplib::Server::Handler)std::bind(&GatewayServer::MsgSearch                  , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(NEW_MESSAGE            , (httplib::Server::Handler)std::bind(&GatewayServer::NewMessage                 , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(FILE_GET_SINGLE        , (httplib::Server::Handler)std::bind(&GatewayServer::GetSingleFile              , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(FILE_GET_MULTI         , (httplib::Server::Handler)std::bind(&GatewayServer::GetMultiFile               , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(FILE_PUT_SINGLE        , (httplib::Server::Handler)std::bind(&GatewayServer::PutSingleFile              , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(FILE_PUT_MULTI         , (httplib::Server::Handler)std::bind(&GatewayServer::PutMultiFile               , this, std::placeholders::_1, std::placeholders::_2));
-            // _http_server.Post(SPEECH_RECOGNITION     , (httplib::Server::Handler)std::bind(&GatewayServer::SpeechRecognition          , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(GET_PHONE_VERIFY_CODE  , (httplib::Server::Handler)std::bind(&GatewayServer::GetPhoneVerifyCode         , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(USERNAME_REGISTER      , (httplib::Server::Handler)std::bind(&GatewayServer::UserRegister               , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(USERNAME_LOGIN         , (httplib::Server::Handler)std::bind(&GatewayServer::UserLogin                  , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(PHONE_REGISTER         , (httplib::Server::Handler)std::bind(&GatewayServer::PhoneRegister              , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(PHONE_LOGIN            , (httplib::Server::Handler)std::bind(&GatewayServer::PhoneLogin                 , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(GET_USERINFO           , (httplib::Server::Handler)std::bind(&GatewayServer::GetUserInfo                , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(SET_USER_AVATAR        , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserAvatar              , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(SET_USER_NICKNAME      , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserNickname            , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(SET_USER_DESC          , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserDescription         , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(SET_USER_PHONE         , (httplib::Server::Handler)std::bind(&GatewayServer::SetUserPhoneNumber         , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(FRIEND_GET_LIST        , (httplib::Server::Handler)std::bind(&GatewayServer::GetFriendList              , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(FRIEND_APPLY           , (httplib::Server::Handler)std::bind(&GatewayServer::FriendAdd                  , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(FRIEND_APPLY_PROCESS   , (httplib::Server::Handler)std::bind(&GatewayServer::FriendAddProcess           , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(FRIEND_REMOVE          , (httplib::Server::Handler)std::bind(&GatewayServer::FriendRemove               , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(FRIEND_SEARCH          , (httplib::Server::Handler)std::bind(&GatewayServer::FriendSearch               , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(FRIEND_GET_PENDING_EV  , (httplib::Server::Handler)std::bind(&GatewayServer::GetPendingFriendEventList  , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(CSS_GET_LIST           , (httplib::Server::Handler)std::bind(&GatewayServer::GetChatSessionList         , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(CSS_CREATE             , (httplib::Server::Handler)std::bind(&GatewayServer::ChatSessionCreate          , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(CSS_GET_MEMBER         , (httplib::Server::Handler)std::bind(&GatewayServer::GetChatSessionMember       , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(MSG_GET_RANGE          , (httplib::Server::Handler)std::bind(&GatewayServer::GetHistoryMsg              , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(MSG_GET_RECENT         , (httplib::Server::Handler)std::bind(&GatewayServer::GetRecentMsg               , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(MSG_KEY_SEARCH         , (httplib::Server::Handler)std::bind(&GatewayServer::MsgSearch                  , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(NEW_MESSAGE            , (httplib::Server::Handler)std::bind(&GatewayServer::NewMessage                 , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(FILE_GET_SINGLE        , (httplib::Server::Handler)std::bind(&GatewayServer::GetSingleFile              , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(FILE_GET_MULTI         , (httplib::Server::Handler)std::bind(&GatewayServer::GetMultiFile               , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(FILE_PUT_SINGLE        , (httplib::Server::Handler)std::bind(&GatewayServer::PutSingleFile              , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(FILE_PUT_MULTI         , (httplib::Server::Handler)std::bind(&GatewayServer::PutMultiFile               , this, std::placeholders::_1, std::placeholders::_2));
+            _http_server.Post(SPEECH_RECOGNITION     , (httplib::Server::Handler)std::bind(&GatewayServer::SpeechRecognition          , this, std::placeholders::_1, std::placeholders::_2));
             _http_thread = std::thread([this, http_port](){
                 _http_server.listen("0.0.0.0", http_port);
             });
@@ -160,6 +163,195 @@ namespace lotso_im {
             _connections->insert(conn, *uid, ssid);
             LOG_DEBUG("新增长连接管理: {}-{}-{}", ssid, *uid, static_cast<void *>(conn.get()));
         }
+        // ==================== 用户相关接口 ====================
+        void GetPhoneVerifyCode(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            PhoneVerifyCodeReq req;
+            PhoneVerifyCodeRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("获取短信验证码请求正文反序列化失败! ");
+                return err_response("获取短信验证码请求正文反序列化失败! ");
+            }
+            // 2. 将请求转发给用户子服务进行业务处理
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的用户子服务节点! ");
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetPhoneVerifyCode(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("用户子服务调用失败！");
+            }
+            // 3. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void UserRegister(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            UserRegisterReq req;
+            UserRegisterRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("用户名注册请求正文反序列化失败! ");
+                return err_response("用户名注册请求正文反序列化失败! ");
+            }
+            // 2. 将请求转发给用户子服务进行业务处理
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的用户子服务节点! ");
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.UserRegister(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("用户子服务调用失败！");
+            }
+            // 3. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void UserLogin(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            UserLoginReq req;
+            UserLoginRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("用户登录请求正文反序列化失败! ");
+                return err_response("用户登录请求正文反序列化失败! ");
+            }
+            // 2. 将请求转发给用户子服务进行业务处理
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的用户子服务节点! ");
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.UserLogin(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("用户子服务调用失败！");
+            }
+            // 3. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void PhoneRegister(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            PhoneRegisterReq req;
+            PhoneRegisterRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("手机号注册请求正文反序列化失败! ");
+                return err_response("手机号注册请求正文反序列化失败! ");
+            }
+            // 2. 将请求转发给用户子服务进行业务处理
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的用户子服务节点! ");
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.PhoneRegister(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("用户子服务调用失败！");
+            }
+            // 3. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void PhoneLogin(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            PhoneLoginReq req;
+            PhoneLoginRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("手机号登录请求正文反序列化失败! ");
+                return err_response("手机号登录请求正文反序列化失败! ");
+            }
+            // 2. 将请求转发给用户子服务进行业务处理
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的用户子服务节点! ");
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.PhoneLogin(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("用户子服务调用失败！");
+            }
+            // 3. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void GetUserInfo(const httplib::Request &request, httplib::Response &response) {}
+        void SetUserAvatar(const httplib::Request &request, httplib::Response &response) {}
+        void SetUserNickname(const httplib::Request &request, httplib::Response &response) {}
+        void SetUserDescription(const httplib::Request &request, httplib::Response &response) {}
+        void SetUserPhoneNumber(const httplib::Request &request, httplib::Response &response) {}
+        // ==================== 好友相关接口 ====================
+        void GetFriendList(const httplib::Request &request, httplib::Response &response) {}
+        void FriendAdd(const httplib::Request &request, httplib::Response &response) {}
+        void FriendAddProcess(const httplib::Request &request, httplib::Response &response) {}
+        void FriendRemove(const httplib::Request &request, httplib::Response &response) {}
+        void FriendSearch(const httplib::Request &request, httplib::Response &response) {}
+        void GetPendingFriendEventList(const httplib::Request &request, httplib::Response &response) {}
+        // ==================== 会话相关接口 ====================
+        void GetChatSessionList(const httplib::Request &request, httplib::Response &response) {}
+        void ChatSessionCreate(const httplib::Request &request, httplib::Response &response) {}
+        void GetChatSessionMember(const httplib::Request &request, httplib::Response &response) {}
+        // ==================== 消息相关接口 ====================
+        void GetHistoryMsg(const httplib::Request &request, httplib::Response &response) {}
+        void GetRecentMsg(const httplib::Request &request, httplib::Response &response) {}
+        void MsgSearch(const httplib::Request &request, httplib::Response &response) {}
+        void NewMessage(const httplib::Request &request, httplib::Response &response) {}
+        // ==================== 文件相关接口 ====================
+        void GetSingleFile(const httplib::Request &request, httplib::Response &response) {}
+        void GetMultiFile(const httplib::Request &request, httplib::Response &response) {}
+        void PutSingleFile(const httplib::Request &request, httplib::Response &response) {}
+        void PutMultiFile(const httplib::Request &request, httplib::Response &response) {}
+        // ==================== 语音相关接口 ====================
+        void SpeechRecognition(const httplib::Request &request, httplib::Response &response) {}
     private:
         Session::ptr _redis_session;
         Status::ptr _redis_status;
