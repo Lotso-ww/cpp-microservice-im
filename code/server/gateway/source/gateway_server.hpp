@@ -324,13 +324,247 @@ namespace lotso_im {
             // 3. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
             response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
         }
-        void GetUserInfo(const httplib::Request &request, httplib::Response &response) {}
-        void SetUserAvatar(const httplib::Request &request, httplib::Response &response) {}
-        void SetUserNickname(const httplib::Request &request, httplib::Response &response) {}
-        void SetUserDescription(const httplib::Request &request, httplib::Response &response) {}
-        void SetUserPhoneNumber(const httplib::Request &request, httplib::Response &response) {}
+        void GetUserInfo(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            GetUserInfoReq req;
+            GetUserInfoRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("获取用户信息请求正文反序列化失败! ");
+                return err_response("获取用户信息请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给用户子服务进行业务处理
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的用户子服务节点! ");
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetUserInfo(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("用户子服务调用失败！");
+            }
+            // 4. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void SetUserAvatar(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            SetUserAvatarReq req;
+            SetUserAvatarRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("设置用户头像请求正文反序列化失败! ");
+                return err_response("设置用户头像请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给用户子服务进行业务处理
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的用户子服务节点! ");
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.SetUserAvatar(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("用户子服务调用失败！");
+            }
+            // 4. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void SetUserNickname(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            SetUserNicknameReq req;
+            SetUserNicknameRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("设置用户昵称请求正文反序列化失败! ");
+                return err_response("设置用户昵称请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给用户子服务进行业务处理
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的用户子服务节点! ");
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.SetUserNickname(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("用户子服务调用失败！");
+            }
+            // 4. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void SetUserDescription(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            SetUserDescriptionReq req;
+            SetUserDescriptionRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("设置用户签名请求正文反序列化失败! ");
+                return err_response("设置用户签名请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给用户子服务进行业务处理
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的用户子服务节点! ");
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.SetUserDescription(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("用户子服务调用失败！");
+            }
+            // 4. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void SetUserPhoneNumber(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            SetUserPhoneNumberReq req;
+            SetUserPhoneNumberRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("设置用户手机号请求正文反序列化失败! ");
+                return err_response("设置用户手机号请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给用户子服务进行业务处理
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的用户子服务节点! ");
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.SetUserPhoneNumber(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("用户子服务调用失败！");
+            }
+            // 4. 得到用户子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
         // ==================== 好友相关接口 ====================
-        void GetFriendList(const httplib::Request &request, httplib::Response &response) {}
+        void GetFriendList(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            GetFriendListReq req;
+            GetFriendListRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 取出 HTTP 请求正文，将正文反序列化
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("获取好友列表请求正文反序列化失败! ");
+                return err_response("获取好友列表请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给好友子服务进行业务处理
+            auto channel = _mm_channels->choose(_friend_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的好友子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的好友子服务节点! ");
+            }
+            lotso_im::FriendService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetFriendList(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 好友子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("好友子服务调用失败! ");
+            }
+            // 4. 得到好友子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
         void FriendAdd(const httplib::Request &request, httplib::Response &response) {}
         void FriendAddProcess(const httplib::Request &request, httplib::Response &response) {}
         void FriendRemove(const httplib::Request &request, httplib::Response &response) {}
