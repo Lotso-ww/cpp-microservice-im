@@ -15,8 +15,11 @@
 #include "notify.pb.h"
 
 #include "httplib.h"
+#include <memory>
+#include <string>
 #include <thread>
 #include <websocketpp/close.hpp>
+#include <websocketpp/frame.hpp>
 
 namespace lotso_im {
     // ======================== 正文类型 ================================//
@@ -565,15 +568,419 @@ namespace lotso_im {
             // 4. 得到好友子服务的响应后，将响应内容进行序列化作为 HTTP 响应的正文
             response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
         }
-        void FriendAdd(const httplib::Request &request, httplib::Response &response) {}
-        void FriendAddProcess(const httplib::Request &request, httplib::Response &response) {}
-        void FriendRemove(const httplib::Request &request, httplib::Response &response) {}
-        void FriendSearch(const httplib::Request &request, httplib::Response &response) {}
-        void GetPendingFriendEventList(const httplib::Request &request, httplib::Response &response) {}
+        void FriendAdd(const httplib::Request &request, httplib::Response &response) {
+            // 好友申请的业务处理中，还有子服务其实只是在数据库创建了申请事件
+            // 网关需要做的事情，当好友子服务将业务处理完毕后，如果处理是成功的 -- 需要通知被申请方
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            FriendAddReq req;
+            FriendAddRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("好友申请请求正文反序列化失败! ");
+                return err_response("好友申请请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给好友子服务进行业务处理
+            auto channel = _mm_channels->choose(_friend_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的好友子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的好友子服务节点! ");
+            }
+            lotso_im::FriendService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.FriendAdd(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 好友子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("好友子服务调用失败! ");
+            }
+            // 4. 如果业务处理成功 -- 且获取被申请方长连接成，则向被申请方进行好友申请事件通知
+            auto conn = _connections->connection(req.respondent_id());
+            if(rsp.success() && conn) {
+                LOG_DEBUG("找到被申请人 {} 长连接，对其进行好友申请通知", req.respondent_id());
+                // 获取申请人信息, 填充申请事件通知
+                auto user_rsp = _GetUserInfo(req.request_id(), *uid);
+                if(!user_rsp) {
+                    LOG_ERROR("{} 获取当前客户端用户信息失败！", req.request_id());
+                    return err_response("获取当前客户端用户信息失败！");
+                }
+                NotifyMessage notify;
+                notify.set_notify_type(NotifyType::FRIEND_ADD_APPLY_NOTIFY);
+                notify.set_notify_event_id(rsp.notify_event_id());
+                notify.mutable_friend_add_apply()->mutable_user_info()->CopyFrom(user_rsp->user_info());
+                conn->send(notify.SerializeAsString(), websocketpp::frame::opcode::value::binary);
+            }
+            // 5. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void FriendAddProcess(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            FriendAddProcessReq req;
+            FriendAddProcessRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 反序列化请求正文，提取要素：登录会话ID，处理结果，申请人
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("好友申请处理请求正文反序列化失败! ");
+                return err_response("好友申请处理请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别鉴权 -- 并获取处理人用户ID
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给好友子服务进行业务处理
+            auto channel = _mm_channels->choose(_friend_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的好友子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的好友子服务节点! ");
+            }
+            lotso_im::FriendService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.FriendAddProcess(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 好友子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("好友子服务调用失败! ");
+            }
+            if(rsp.success()) {
+                auto process_user_rsp = _GetUserInfo(req.request_id(), *uid);
+                auto apply_user_rsp = _GetUserInfo(req.request_id(), req.apply_user_id());
+                if(!process_user_rsp || !apply_user_rsp) {
+                    LOG_ERROR("{} 获取用户信息失败！", req.request_id());
+                    return err_response("获取用户信息失败！");
+                }
+                auto process_conn = _connections->connection(*uid);
+                if (process_conn) LOG_DEBUG("找到处理人的长连接！");
+                else LOG_DEBUG("未找到处理人的长连接！");
+                auto apply_conn = _connections->connection(req.apply_user_id());
+                if (apply_conn) LOG_DEBUG("找到申请人的长连接！");
+                else LOG_DEBUG("未找到申请人的长连接！");
+                // 4. 将处理结果给申请人进行通知
+                if(apply_conn) {
+                    NotifyMessage notify;
+                    notify.set_notify_type(NotifyType::FRIEND_ADD_PROCESS_NOTIFY);
+                    auto process_result = notify.mutable_friend_process_result();
+                    process_result->mutable_user_info()->CopyFrom(process_user_rsp->user_info());
+                    process_result->set_agree(req.agree());
+                    apply_conn->send(notify.SerializeAsString(), websocketpp::frame::opcode::value::binary);
+                    LOG_DEBUG("对申请人进行申请处理结果通知！");
+                }
+                // 5. 如果处理结果是同意 -- 会伴随着单聊会话的创建 -- 因此需要对双方进行会话创建的通知
+                if(req.agree() && apply_conn) {
+                    // 对申请人的通知 -- 会话信息就是处理人信息
+                    NotifyMessage notify;
+                    notify.set_notify_type(NotifyType::CHAT_SESSION_CREATE_NOTIFY);
+                    auto chat_session = notify.mutable_new_chat_session_info();
+                    chat_session->mutable_chat_session_info()->set_single_chat_friend_id(*uid);
+                    chat_session->mutable_chat_session_info()->set_chat_session_id(rsp.new_session_id());
+                    chat_session->mutable_chat_session_info()->set_chat_session_name(process_user_rsp->user_info().nickname());
+                    chat_session->mutable_chat_session_info()->set_avatar(process_user_rsp->user_info().avatar());
+                    apply_conn->send(notify.SerializeAsString(), websocketpp::frame::opcode::value::binary);
+                    LOG_DEBUG("对申请人进行会话创建通知！");
+                }
+                if(req.agree() && process_conn) {
+                    // 对处理人的通知 -- 会话信息就是申请人信息
+                    NotifyMessage notify;
+                    notify.set_notify_type(NotifyType::CHAT_SESSION_CREATE_NOTIFY);
+                    auto chat_session = notify.mutable_new_chat_session_info();
+                    chat_session->mutable_chat_session_info()->set_single_chat_friend_id(req.apply_user_id());
+                    chat_session->mutable_chat_session_info()->set_chat_session_id(rsp.new_session_id());
+                    chat_session->mutable_chat_session_info()->set_chat_session_name(apply_user_rsp->user_info().nickname());
+                    chat_session->mutable_chat_session_info()->set_avatar(apply_user_rsp->user_info().avatar());
+                    process_conn->send(notify.SerializeAsString(), websocketpp::frame::opcode::value::binary);
+                    LOG_DEBUG("对处理人进行会话创建通知！");
+                }
+            }
+            // 6. 对客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void FriendRemove(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            FriendRemoveReq req;
+            FriendRemoveRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("好友删除请求正文反序列化失败! ");
+                return err_response("好友删除请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给好友子服务进行业务处理
+            auto channel = _mm_channels->choose(_friend_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的好友子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的好友子服务节点! ");
+            }
+            lotso_im::FriendService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.FriendRemove(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 好友子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("好友子服务调用失败! ");
+            }
+            // 4. 如果业务处理成功 -- 且获取对端用户长连接成功, 向其进行通知
+            auto conn = _connections->connection(req.peer_id());
+            if(rsp.success() && conn) {
+                NotifyMessage notify;
+                notify.set_notify_type(NotifyType::FRIEND_REMOVE_NOTIFY);
+                notify.mutable_friend_remove()->set_user_id(*uid);
+                conn->send(notify.SerializeAsString(), websocketpp::frame::opcode::value::binary);
+            }
+            // 5. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void FriendSearch(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            FriendSearchReq req;
+            FriendSearchRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("好友搜索请求正文反序列化失败! ");
+                return err_response("好友搜索请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给好友子服务进行业务处理
+            auto channel = _mm_channels->choose(_friend_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的好友子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的好友子服务节点! ");
+            }
+            lotso_im::FriendService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.FriendSearch(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 好友子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("好友子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void GetPendingFriendEventList(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            GetPendingFriendEventListReq req;
+            GetPendingFriendEventListRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("获取好友申请列表求正文反序列化失败! ");
+                return err_response("获取好友申请列表求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给好友子服务进行业务处理
+            auto channel = _mm_channels->choose(_friend_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的好友子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的好友子服务节点! ");
+            }
+            lotso_im::FriendService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetPendingFriendEventList(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 好友子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("好友子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
         // ==================== 会话相关接口 ====================
-        void GetChatSessionList(const httplib::Request &request, httplib::Response &response) {}
-        void ChatSessionCreate(const httplib::Request &request, httplib::Response &response) {}
-        void GetChatSessionMember(const httplib::Request &request, httplib::Response &response) {}
+        void GetChatSessionList(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            GetChatSessionListReq req;
+            GetChatSessionListRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("获取会话列表求正文反序列化失败! ");
+                return err_response("获取会话列表求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给好友子服务进行业务处理
+            auto channel = _mm_channels->choose(_friend_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的好友子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的好友子服务节点! ");
+            }
+            lotso_im::FriendService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetChatSessionList(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 好友子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("好友子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void GetChatSessionMember(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            GetChatSessionMemberReq req;
+            GetChatSessionMemberRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("获取会话成员请求正文反序列化失败! ");
+                return err_response("获取会话成员请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给好友子服务进行业务处理
+            auto channel = _mm_channels->choose(_friend_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的好友子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的好友子服务节点! ");
+            }
+            lotso_im::FriendService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetChatSessionMember(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 好友子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("好友子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void ChatSessionCreate(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            ChatSessionCreateReq req;
+            ChatSessionCreateRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("会话创建请求正文反序列化失败! ");
+                return err_response("会话创建请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给好友子服务进行业务处理
+            auto channel = _mm_channels->choose(_friend_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的好友子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的好友子服务节点! ");
+            }
+            lotso_im::FriendService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.ChatSessionCreate(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 好友子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("好友子服务调用失败! ");
+            }
+            // 4. 如果业务处理成功 -- 循环获取成员并进行通知
+            if(rsp.success()) {
+                NotifyMessage notify;
+                notify.set_notify_type(NotifyType::CHAT_SESSION_CREATE_NOTIFY);
+                auto chat_session = notify.mutable_new_chat_session_info();
+                chat_session->mutable_chat_session_info()->CopyFrom(rsp.chat_session_info());
+                auto payload = notify.SerializeAsString();
+                for (int i = 0; i < req.member_id_list_size(); i++) {
+                    auto conn = _connections->connection(req.member_id_list(i));
+                    if (!conn) { 
+                            LOG_DEBUG("未找到群聊成员 {} 长连接", req.member_id_list(i));
+                            continue;
+                    }
+                    conn->send(payload, websocketpp::frame::opcode::value::binary);
+                    LOG_DEBUG("对群聊成员 {} 进行会话创建通知", req.member_id_list(i));
+                }
+            }
+            // 5. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
         // ==================== 消息相关接口 ====================
         void GetHistoryMsg(const httplib::Request &request, httplib::Response &response) {}
         void GetRecentMsg(const httplib::Request &request, httplib::Response &response) {}
@@ -586,6 +993,26 @@ namespace lotso_im {
         void PutMultiFile(const httplib::Request &request, httplib::Response &response) {}
         // ==================== 语音相关接口 ====================
         void SpeechRecognition(const httplib::Request &request, httplib::Response &response) {}
+    private:
+        std::shared_ptr<GetUserInfoRsp> _GetUserInfo(const std::string &rid, const std::string &uid) {
+            GetUserInfoReq req;
+            auto rsp = std::make_shared<GetUserInfoRsp>();
+            req.set_request_id(rid);
+            req.set_user_id(uid);
+            auto channel = _mm_channels->choose(_user_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的用户子服务节点! ", req.request_id());
+                return std::shared_ptr<GetUserInfoRsp>();
+            }
+            lotso_im::UserService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetUserInfo(&cntl, &req, rsp.get(), nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 用户子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return std::shared_ptr<GetUserInfoRsp>();
+            }
+            return rsp;
+        }
     private:
         Session::ptr _redis_session;
         Status::ptr _redis_status;

@@ -43,7 +43,7 @@ public:
         LOG_ERROR("获取--找到 {} 客户端的长连接", uid);
         return it->second;
     }
-    bool client(const server_t::connection_ptr &conn, std::string &uid, std::string ssid)
+    bool client(const server_t::connection_ptr &conn, std::string &uid, std::string &ssid)
     {
         std::unique_lock<std::mutex> lock(_mutex);
         auto it = _conn_clients.find(conn);
@@ -62,6 +62,7 @@ public:
         auto it = _conn_clients.find(conn);
         if(it == _conn_clients.end()) {
             LOG_ERROR("删除--未找到长连接 {} 对应的客户端信息", static_cast<void *>(conn.get()));
+            return;
         }
         _uid_connections.erase(it->second.uid);
         _conn_clients.erase(it);
