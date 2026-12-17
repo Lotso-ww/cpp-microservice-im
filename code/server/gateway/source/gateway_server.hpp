@@ -979,20 +979,395 @@ namespace lotso_im {
                 }
             }
             // 5. 向客户端进行响应
+            rsp.clear_chat_session_info();
             response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
         }
         // ==================== 消息相关接口 ====================
-        void GetHistoryMsg(const httplib::Request &request, httplib::Response &response) {}
-        void GetRecentMsg(const httplib::Request &request, httplib::Response &response) {}
-        void MsgSearch(const httplib::Request &request, httplib::Response &response) {}
-        void NewMessage(const httplib::Request &request, httplib::Response &response) {}
+        void GetHistoryMsg(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            GetHistoryMsgReq req;
+            GetHistoryMsgRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("获取历史消息请求正文反序列化失败! ");
+                return err_response("获取历史消息请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给消息存储子服务进行业务处理
+            auto channel = _mm_channels->choose(_message_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的消息存储子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的消息存储子服务节点! ");
+            }
+            lotso_im::MsgStorageService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetHistoryMsg(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 消息存储子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("消息存储子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void GetRecentMsg(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            GetRecentMsgReq req;
+            GetRecentMsgRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("获取最近消息请求正文反序列化失败! ");
+                return err_response("获取最近消息请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给消息存储子服务进行业务处理
+            auto channel = _mm_channels->choose(_message_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的消息存储子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的消息存储子服务节点! ");
+            }
+            lotso_im::MsgStorageService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetRecentMsg(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 消息存储子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("消息存储子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void MsgSearch(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            MsgSearchReq req;
+            MsgSearchRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("消息搜索请求正文反序列化失败! ");
+                return err_response("消息搜索请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给消息存储子服务进行业务处理
+            auto channel = _mm_channels->choose(_message_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的消息存储子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的消息存储子服务节点! ");
+            }
+            lotso_im::MsgStorageService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.MsgSearch(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 消息存储子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("消息存储子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void NewMessage(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            NewMessageReq req;
+            NewMessageRsp rsp;  // 这个给客户端的响应
+            GetTransmitTargetRsp trans_rsp;  // 这个是请求子服务的响应
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("新消息转发请求正文反序列化失败! ");
+                return err_response("新消息转发请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给消息转发子服务进行业务处理
+            auto channel = _mm_channels->choose(_transmite_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的消息转发子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的消息转发子服务节点! ");
+            }
+            lotso_im::MsgTransmitService_Stub  stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetTransmitTarget(&cntl, &req, &trans_rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 消息转发子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("消息转发子服务调用失败! ");
+            }
+            // 4. 如果业务处理成功 -- 循环获取成员并进行通知
+            if(trans_rsp.success()) {
+                NotifyMessage notify;
+                notify.set_notify_type(NotifyType::CHAT_MESSAGE_NOTIFY);
+                auto msg_info = notify.mutable_new_message_info();
+                msg_info->mutable_message_info()->CopyFrom(trans_rsp.message());
+                auto payload = notify.SerializeAsString();
+                for (int i = 0; i < trans_rsp.target_id_list_size(); i++) {
+                    std::string notify_uid = trans_rsp.target_id_list(i);
+                    if(notify_uid == *uid) continue; // 不通知自己
+                    auto conn = _connections->connection(notify_uid);
+                    if (!conn) {
+                        LOG_DEBUG("{} 消息转发目标 {} 长连接不存在, 跳过实时通知", req.request_id(), notify_uid);
+                        continue;
+                    }
+                    conn->send(payload, websocketpp::frame::opcode::value::binary);
+                    LOG_DEBUG("{} 已向 {} 转发新消息通知", req.request_id(), notify_uid);
+                }
+            }
+            // 5. 向客户端进行响应
+            rsp.set_request_id(req.request_id());
+            rsp.set_success(trans_rsp.success());
+            rsp.set_errmsg(trans_rsp.errmsg());
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
         // ==================== 文件相关接口 ====================
-        void GetSingleFile(const httplib::Request &request, httplib::Response &response) {}
-        void GetMultiFile(const httplib::Request &request, httplib::Response &response) {}
-        void PutSingleFile(const httplib::Request &request, httplib::Response &response) {}
-        void PutMultiFile(const httplib::Request &request, httplib::Response &response) {}
+        void GetSingleFile(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            GetSingleFileReq req;
+            GetSingleFileRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("单文件下载请求正文反序列化失败! ");
+                return err_response("单文件下载请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给文件子服务进行业务处理
+            auto channel = _mm_channels->choose(_file_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的文件子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的文件子服务节点! ");
+            }
+            lotso_im::FileService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetSingleFile(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 文件子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("文件子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void GetMultiFile(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            GetMultiFileReq req;
+            GetMultiFileRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("多文件下载请求正文反序列化失败! ");
+                return err_response("多文件下载请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给文件子服务进行业务处理
+            auto channel = _mm_channels->choose(_file_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的文件子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的文件子服务节点! ");
+            }
+            lotso_im::FileService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.GetMultiFile(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 文件子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("文件子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void PutSingleFile(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            PutSingleFileReq req;
+            PutSingleFileRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("单文件上传请求正文反序列化失败! ");
+                return err_response("单文件上传请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给文件子服务进行业务处理
+            auto channel = _mm_channels->choose(_file_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的文件子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的文件子服务节点! ");
+            }
+            lotso_im::FileService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.PutSingleFile(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 文件子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("文件子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
+        void PutMultiFile(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            PutMultiFileReq req;
+            PutMultiFileRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("多文件上传请求正文反序列化失败! ");
+                return err_response("多文件上传请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给文件子服务进行业务处理
+            auto channel = _mm_channels->choose(_file_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的文件子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的文件子服务节点! ");
+            }
+            lotso_im::FileService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.PutMultiFile(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 文件子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("文件子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
         // ==================== 语音相关接口 ====================
-        void SpeechRecognition(const httplib::Request &request, httplib::Response &response) {}
+        void SpeechRecognition(const httplib::Request &request, httplib::Response &response) {
+            // 0. 前置准备工作, 定义rpc请求和响应并且设置错误处理函数
+            SpeechRecognitionReq req;
+            SpeechRecognitionRsp rsp;
+            auto err_response = [&req, &rsp, &response](const std::string &errmsg){
+                rsp.set_request_id(req.request_id());
+                rsp.set_success(false);
+                rsp.set_errmsg(errmsg);
+                response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+            };
+            // 1. 正文的反序列化，提取关键要素：登录会话ID
+            bool ret = req.ParseFromString(request.body);
+            if(ret == false) {
+                LOG_ERROR("语音识别请求正文反序列化失败! ");
+                return err_response("语音识别请求正文反序列化失败! ");
+            }
+            // 2. 客户端身份识别与鉴权
+            std::string ssid = req.session_id();
+            auto uid = _redis_session->uid(ssid);
+            if(!uid) {
+                LOG_ERROR("{} 获取登录会话关联用户信息失败! ", ssid);
+                return err_response("获取登录会话关联用户信息失败! ");
+            }
+            req.set_user_id(*uid);
+            // 3. 将请求转发给语音识别子服务进行业务处理
+            auto channel = _mm_channels->choose(_speech_service_name);
+            if(!channel) {
+                LOG_ERROR("{} 未找到可提供业务处理的语音识别子服务节点! ", req.request_id());
+                return err_response("未找到可提供业务处理的语音识别子服务节点! ");
+            }
+            lotso_im::SpeechService_Stub stub(channel.get());
+            brpc::Controller cntl;
+            stub.SpeechRecognition(&cntl, &req, &rsp, nullptr);
+            if(cntl.Failed()) {
+                LOG_ERROR("{} 语音识别子服务调用失败: {}", req.request_id(), cntl.ErrorText());
+                return err_response("语音识别子服务调用失败! ");
+            }
+            // 4. 向客户端进行响应
+            response.set_content(rsp.SerializeAsString(), CONTENT_TYPE_PROTOBUF);
+        }
     private:
         std::shared_ptr<GetUserInfoRsp> _GetUserInfo(const std::string &rid, const std::string &uid) {
             GetUserInfoReq req;
