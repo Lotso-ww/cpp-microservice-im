@@ -302,10 +302,7 @@ public:
             chat_session_info->set_avatar(user_lists[sf.friend_id].avatar());
             MessageInfo message;
             ret = GetRecentMessage(rid, sf.chat_session_id, message);
-            if (ret == false) {
-                LOG_ERROR("{} - 获取最近会话消息失败!", rid);
-                return err_response(rid, "获取最近会话消息失败!");
-            }
+            if (ret == false) {continue;}
             chat_session_info->mutable_prev_message()->CopyFrom(message);
         }
         for(const auto &gf : gf_list) {
@@ -314,10 +311,7 @@ public:
             chat_session_info->set_chat_session_name(gf.chat_session_name);
             MessageInfo message;
             ret = GetRecentMessage(rid, gf.chat_session_id, message);
-            if (ret == false) {
-                LOG_ERROR("{} - 获取最近会话消息失败!", rid);
-                return err_response(rid, "获取最近会话消息失败!");
-            }
+            if (ret == false) {continue;}
             chat_session_info->mutable_prev_message()->CopyFrom(message);
         }
         response->set_request_id(rid);
@@ -464,8 +458,9 @@ private:
         }
         if(rsp.msg_list_size() > 0) {
             msg.CopyFrom(rsp.msg_list(0));
+            return true;
         }
-        return true;
+        return false;
     }
     // rid -- 请求ID    uid_lists -- 好友ID列表     user_lists -- 用户信息, 通过引用传递回去
     bool GetUserInfo(const std::string &rid, const std::unordered_set<std::string> &uid_lists, std::unordered_map<std::string, UserInfo> &user_lists) {

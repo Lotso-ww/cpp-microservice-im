@@ -40,8 +40,9 @@ public:
                     , _redis_codes(std::make_shared<Codes>(redis_client))
                     , _mm_channels(mm_channels)
                     , _file_service_name(file_service_name)
-                    , _dms_client(dms_client)
-    {}
+                    , _dms_client(dms_client) {
+        _es_user->createIndex();
+    }
    ~UserServiceImpl(){}
     virtual void UserRegister(::google::protobuf::RpcController* controller,
                         const ::lotso_im::UserRegisterReq* request,

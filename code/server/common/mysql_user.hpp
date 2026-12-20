@@ -87,6 +87,9 @@ public:
     }
     std::vector<User> select_multi_users(const std::vector<std::string> &id_list)
     {
+        if(id_list.empty()) {
+            return std::vector<User>();
+        }
         std::vector<User> res;
         try {
             odb::transaction trans(_db->begin());

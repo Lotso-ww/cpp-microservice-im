@@ -78,7 +78,7 @@ namespace lotso_im {
             auto wscb = std::bind(&GatewayServer::onMessage, this, std::placeholders::_1, std::placeholders::_2);
             _ws_server.set_message_handler(wscb);
             _ws_server.set_reuse_addr(true);
-            _ws_server.listen(9090);
+            _ws_server.listen(9001);
             _ws_server.start_accept();
             _http_server.Post(GET_PHONE_VERIFY_CODE  , (httplib::Server::Handler)std::bind(&GatewayServer::GetPhoneVerifyCode         , this, std::placeholders::_1, std::placeholders::_2));
             _http_server.Post(USERNAME_REGISTER      , (httplib::Server::Handler)std::bind(&GatewayServer::UserRegister               , this, std::placeholders::_1, std::placeholders::_2));
