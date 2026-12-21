@@ -140,6 +140,15 @@ namespace lotso_im {
             _connections->remove(conn);
             LOG_DEBUG("{}-{}-{} 长连接断开, 清理缓存数据! ", ssid, uid, static_cast<void *>(conn.get()));
         }
+        void keepAlive(server_t::connection_ptr conn) 
+        {
+            if (!conn || conn->get_state() != websocketpp::session::state::value::open) {
+                LOG_DEBUG("非正常连接状态，结束连接保活");
+                return;
+            }
+            conn->ping("");
+            _ws_server.set_timer(60000, std::bind(&GatewayServer::keepAlive, this, conn));
+        }
         void onMessage(websocketpp::connection_hdl hdl, server_t::message_ptr msg)
         {
             // 收到第一条消息后，根据消息中的会话ID进行身份识别，将客户端长连接添加管理
@@ -162,9 +171,10 @@ namespace lotso_im {
                 _ws_server.close(hdl, websocketpp::close::status::unsupported_data, "未找到会话信息! ");
                 return;
             }
-            // 5. 会话信息存在，则添加长连接管理
+            // 5. 会话信息存在，则添加长连接管理, 并设置保活
             _connections->insert(conn, *uid, ssid);
             LOG_DEBUG("新增长连接管理: {}-{}-{}", ssid, *uid, static_cast<void *>(conn.get()));
+            keepAlive(conn);
         }
         // ==================== 用户相关接口 ====================
         void GetPhoneVerifyCode(const httplib::Request &request, httplib::Response &response) {
