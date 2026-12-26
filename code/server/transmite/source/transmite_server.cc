@@ -15,7 +15,7 @@ DEFINE_int32(rpc_timeout, -1, "RPC 调用超时时间");
 DEFINE_int32(rpc_threads, 1, "RPC 的IO线程数量");
 // 服务发现的配置
 DEFINE_string(base_service, "/service", "服务器监控目录");
-DEFINE_string(file_service, "/service/user_service", "用户管理子服务名称");
+DEFINE_string(user_service, "/service/user_service", "用户管理子服务名称");
 // mysql的配置
 DEFINE_string(mysql_user, "imuser", "mysql服务器访问用户名");
 DEFINE_string(mysql_pwd, "imuser_666", "mysql服务器访问密码");
@@ -44,7 +44,7 @@ int main(int argc, char *argv[])
     lotso_im::TransmiteServerBuilder tsb;
     tsb.make_mq_object(FLAGS_mq_user, FLAGS_mq_pwd, FLAGS_mq_host, FLAGS_mq_msg_exchange, FLAGS_mq_msg_queue, FLAGS_mq_msg_binding_key);
     tsb.make_mysql_object(FLAGS_mysql_user, FLAGS_mysql_pwd, FLAGS_mysql_host, FLAGS_mysql_db, FLAGS_mysql_cset, FLAGS_mysql_port, FLAGS_mysql_pool_count);
-    tsb.make_discovery_object(FLAGS_registry_host, FLAGS_base_service, FLAGS_file_service);
+    tsb.make_discovery_object(FLAGS_registry_host, FLAGS_base_service, FLAGS_user_service);
     // 先 rpc调用再服务注册
     tsb.make_rpc_object(FLAGS_listen_port, FLAGS_rpc_timeout, FLAGS_rpc_threads);
     tsb.make_registry_object(FLAGS_registry_host, FLAGS_base_service + FLAGS_instance_name, FLAGS_access_host);
