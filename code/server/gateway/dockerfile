@@ -10,6 +10,8 @@ RUN mkdir -p /im/logs &&\
 COPY ./build/gateway_server /im/bin
 # 4. 将可执行程序依赖，拷贝进入镜像
 COPY ./depends /lib/x86_64-linux-gnu/
-# 5. 设置容器的启动默认操作 -- 运行程序
+# 5. 拷贝 nc, entrypoint.sh 用它探测依赖端口(基础镜像不含 nc)
+COPY ./nc /bin/
+# 6. 设置容器的启动默认操作 -- 运行程序
 # gateway 同时监听 HTTP 9000 与 WebSocket 9001, 端口映射由 compose 的 ports 提供
 CMD /im/bin/gateway_server -flagfile=/im/conf/gateway_server.conf

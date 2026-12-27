@@ -10,5 +10,7 @@ RUN mkdir -p /im/logs &&\
 COPY ./build/file_server /im/bin
 # 4. 将可执行程序依赖，拷贝进入镜像
 COPY ./depends /lib/x86_64-linux-gnu/
-# 5. 设置容器的启动默认操作 -- 运行程序
+# 5. 拷贝 nc, entrypoint.sh 用它探测依赖端口(基础镜像不含 nc)
+COPY ./nc /bin/
+# 6. 设置容器的启动默认操作 -- 运行程序
 CMD /im/bin/file_server -flagfile=/im/conf/file_server.conf
