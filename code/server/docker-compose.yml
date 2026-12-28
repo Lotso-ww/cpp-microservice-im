@@ -1,0 +1,77 @@
+version: "3.8"
+
+services:
+  etcd:
+    image: quay.io/coreos/etcd:v3.4.30
+    container_name: etcd-service
+    environment:
+      - ETCD_NAME=etcd-s1
+      - ETCD_DATA_DIR=/var/lib/etcd
+      - ETCD_LISTEN_CLIENT_URLS=http://0.0.0.0:2379
+      - ETCD_ADVERTISE_CLIENT_URLS=http://0.0.0.0:2379
+    volumes:
+      # 1. 希望容器内的程序能够访问宿主机上的文件
+      # 2. 希望容器内程序运行所产生的数据文件能落在宿主机上
+      - ./middle/data/etcd:/var/lib/etcd:rw
+    ports:
+      - 2379:2379
+    restart: always
+  mysql:
+    image: mysql:8.0.45
+    container_name: mysql-service
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      # 业务账号, 与各子服务 conf 中的 mysql_user / mysql_pwd 保持一致
+      MYSQL_USER: imuser
+      MYSQL_PASSWORD: imuser_666
+      # 该库会自动创建, 并授权给上面的 MYSQL_USER
+      MYSQL_DATABASE: my_im
+    volumes:
+      # 1. 希望容器内的程序能够访问宿主机上的文件
+      # 2. 希望容器内程序运行所产生的数据文件能落在宿主机上
+      - ./sql:/docker-entrypoint-initdb.d/:rw
+      - ./middle/data/mysql:/var/lib/mysql:rw
+    ports:
+      - 3306:3306
+    restart: always
+  redis:
+    image: redis:7.0.15
+    container_name: redis-service
+    volumes:
+      # 1. 希望容器内的程序能够访问宿主机上的文件
+      # 2. 希望容器内程序运行所产生的数据文件能落在宿主机上
+      # redis 官方镜像的工作目录是 /data, 挂到 /var/lib/redis 不会生效
+      - ./middle/data/redis:/data:rw
+    ports:
+      - 6379:6379
+    restart: always
+  elasticsearch:
+    # Docker Hub 上的 elasticsearch 镜像已废弃且拉取会卡死, 改用 Elastic 官方源
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.21
+    container_name: elasticsearch-service
+    environment:
+      - "discovery.type=single-node"
+      # 限制堆大小, 宿主机内存有限, 不限制 ES 会按物理内存比例申请
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    volumes:
+      # 1. 希望容器内的程序能够访问宿主机上的文件
+      # 2. 希望容器内程序运行所产生的数据文件能落在宿主机上
+      # ES 的数据目录是 /usr/share/elasticsearch/data, 挂到 /data 不会生效
+      - ./middle/data/elasticsearch:/usr/share/elasticsearch/data:rw
+    ports:
+      - 9200:9200
+      - 9300:9300
+    restart: always
+  rabbitmq:
+    image: rabbitmq:3.12.1
+    container_name: rabbitmq-service
+    environment:
+      RABBITMQ_DEFAULT_USER: lotso
+      RABBITMQ_DEFAULT_PASS: 123456
+    volumes:
+      # 1. 希望容器内的程序能够访问宿主机上的文件
+      # 2. 希望容器内程序运行所产生的数据文件能落在宿主机上
+      - ./middle/data/rabbitmq:/var/lib/rabbitmq:rw
+    ports:
+      - 5672:5672
+    restart: always

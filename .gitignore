@@ -56,3 +56,9 @@ code/server/proto/gen/
 
 # 本地服务运行产物（pid / 日志）
 .runtime/
+
+# Docker 中间件运行时数据（容器启动后自动生成，含 ES 索引、MySQL 数据文件等，不提交）
+code/server/middle/
+
+# 本地密码等敏感信息，不入库
+docs/informmation.md
