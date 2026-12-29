@@ -62,3 +62,8 @@ code/server/middle/
 
 # 本地密码等敏感信息，不入库
 docs/informmation.md
+docs/3. Docker部署与客户端服务端联调测试.md
+
+# 依赖库与 nc（由 scripts/depends.sh 生成，约 300MB 且与宿主机 glibc 版本绑定，不提交）
+code/server/*/depends/
+code/server/*/nc
